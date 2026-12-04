@@ -1,0 +1,53 @@
+#!/bin/sh
+# 업로드 → 접수 → 분석 → 리포트를 한 번 돌리고 걸린 시간을 찍는다.
+#   scripts/e2e.sh <영상.mp4> [API 주소, 기본 http://localhost:8080]
+#   RECORD=tests/baseline/<파일>.jsonl NOTE="측정 조건" scripts/e2e.sh <영상.mp4>   # 결과를 JSON 한 줄로 쌓는다
+# 영상은 저장소 밖에 둔다(CLAUDE.md 규칙 4). 조회 토큰과 영상 파일 이름은 기록하지 않는다.
+set -eu
+video=$1
+api=${2:-http://localhost:8080}
+size=$(wc -c < "$video" | tr -d ' ')
+field() { python3 -c "import json, sys; print(json.load(sys.stdin)$1)"; }
+
+t0=$(date +%s)
+resp=$(curl -fsS -X POST "$api/api/uploads" -H 'Content-Type: application/json' -d "{\"sizeBytes\": $size}")
+id=$(printf '%s' "$resp" | field "['jobId']")
+token=$(printf '%s' "$resp" | field "['token']")
+url=$(printf '%s' "$resp" | field "['uploadUrl']")
+curl -fsS -X PUT -H 'Content-Type: video/mp4' --data-binary "@$video" "$url" > /dev/null
+t1=$(date +%s)
+curl -fsS -X POST "$api/api/jobs/$id/submit?token=$token" > /dev/null
+echo "작업 $id 접수: 영상 $((size / 1024))KB, 업로드 $((t1 - t0))초"
+
+while :; do
+  r=$(curl -fsS "$api/api/jobs/$id?token=$token")
+  st=$(printf '%s' "$r" | field "['status']")
+  case $st in done | failed) break ;; esac
+  sleep 3
+done
+t2=$(date +%s)
+echo "결과 $st: 접수 → 완료 $((t2 - t1))초"
+dur=""
+command -v ffprobe > /dev/null && dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video" || true)
+printf '%s' "$r" | UPLOAD_S=$((t1 - t0)) DONE_S=$((t2 - t1)) VIDEO_BYTES=$size VIDEO_S="$dur" API="$api" python3 -c '
+import datetime, json, os, sys
+d = json.load(sys.stdin)
+print("단계별 시간(초):", d.get("stageSeconds"))
+if d.get("error"):
+    print("오류:", d["error"])
+a = (d.get("report") or {}).get("analysis") or {}
+if a:
+    print("턴 정점:", len(a.get("turns", [])), "개, 촬영 품질:", a.get("quality", {}).get("verdict"))
+if os.environ.get("RECORD"):
+    e = os.environ
+    row = {
+        "measured_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+        "note": e.get("NOTE", ""), "api": e["API"], "platform": e.get("PLATFORM", "linux/amd64"),
+        "video_bytes": int(e["VIDEO_BYTES"]), "video_s": round(float(e["VIDEO_S"]), 2) if e.get("VIDEO_S") else None,
+        "status": d["status"], "upload_s": int(e["UPLOAD_S"]), "submit_to_done_s": int(e["DONE_S"]),
+        "stage_s": d.get("stageSeconds"), "error": d.get("error"),
+    }
+    with open(e["RECORD"], "a") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    print("기록:", e["RECORD"])
+'

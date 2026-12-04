@@ -1,0 +1,12 @@
+# 분석 파이프라인: ski-ai .venv(Python 3.14)에서 쓰던 버전과 같다
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+opencv-python-headless==5.1.0.95
+onnxruntime==1.32.0
+tqdm==4.67.1  # rtmlib 의존성
+
+# 워커
+boto3==1.44.18
+psycopg[binary]==3.3.9
+prometheus-client==0.26.0

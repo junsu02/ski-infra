@@ -1,0 +1,99 @@
+# 로컬 개발·기준선 측정용(D1). 클러스터 배포는 config/ 아래 매니페스트로 한다.
+#   scripts/dev-env.sh      # 처음 한 번: .env를 무작위 값으로 만든다(커밋하지 않는다)
+#   docker compose up -d --build
+#   scripts/e2e.sh <영상.mp4>
+# 이미지는 운영과 같은 linux/amd64가 기본이다. Mac에서 빠르게 돌리려면 .env에 PLATFORM=linux/arm64.
+# 포트는 모두 127.0.0.1에만 연다.
+name: ski
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: ski
+      POSTGRES_USER: ski
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD가 없다. scripts/dev-env.sh를 먼저 실행한다}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      - 127.0.0.1:5432:5432
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ski -d ski"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    entrypoint: ["/bin/sh", "/start.sh"]
+    environment:
+      S3_BUCKET: ski
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?.env에 S3_ACCESS_KEY가 없다}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?.env에 S3_SECRET_KEY가 없다}
+    volumes:
+      - ./config/local/seaweedfs-start.sh:/start.sh:ro
+      - s3data:/data
+    ports:
+      - 127.0.0.1:8333:8333
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333 && nc -z 127.0.0.1 8888"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # 버킷을 만들고 영상 경로에 30일 보존 기간을 건다. 한 번 돌고 끝난다.
+  s3-init:
+    image: chrislusf/seaweedfs:4.56
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      S3_BUCKET: ski
+    volumes:
+      - ./config/local/seaweedfs-init.sh:/init.sh:ro
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  api:
+    build: ./app/api
+    image: ski-api:dev
+    platform: ${PLATFORM:-linux/amd64}
+    environment:
+      DATABASE_JDBC_URL: jdbc:postgresql://postgres:5432/ski
+      DATABASE_USER: ski
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_BUCKET: ski
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    ports:
+      - 127.0.0.1:8080:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      s3-init:
+        condition: service_completed_successfully
+
+  worker:
+    build: ./app/worker
+    image: ski-worker:dev
+    platform: ${PLATFORM:-linux/amd64}
+    environment:
+      DATABASE_URL: postgresql://ski:${POSTGRES_PASSWORD}@postgres:5432/ski
+      S3_ENDPOINT: http://s3:8333
+      S3_BUCKET: ski
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    ports:
+      - 127.0.0.1:9100:9100
+    # 운영 워커(Medium VM 2 vCPU)에 맞춘다
+    cpus: 2
+    mem_limit: 3g
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy # API가 Flyway로 테이블을 만든 뒤에 뜬다
+
+volumes:
+  pgdata:
+  s3data:

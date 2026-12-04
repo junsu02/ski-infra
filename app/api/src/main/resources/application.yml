@@ -1,0 +1,38 @@
+# 값은 환경 변수로 받는다. 비밀번호·접근 키는 기본값을 두지 않아서, 없으면 뜨지 않는다.
+spring:
+  application:
+    name: ski-api
+  datasource:
+    url: ${DATABASE_JDBC_URL:jdbc:postgresql://localhost:5432/ski}
+    username: ${DATABASE_USER:ski}
+    password: ${DATABASE_PASSWORD}
+  mvc:
+    problemdetails:
+      enabled: true
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+        add-additional-paths: true # /livez, /readyz
+
+storage:
+  endpoint: ${S3_ENDPOINT:http://localhost:8333} # API가 직접 부르는 주소
+  public-endpoint: ${S3_PUBLIC_ENDPOINT:${S3_ENDPOINT:http://localhost:8333}} # 사용자에게 주는 업로드·조회 URL의 주소
+  region: ${S3_REGION:us-east-1}
+  bucket: ${S3_BUCKET:ski}
+  access-key: ${S3_ACCESS_KEY}
+  secret-key: ${S3_SECRET_KEY}
+  url-ttl: 10m
+  max-upload-bytes: 52428800 # 50MB

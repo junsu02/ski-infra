@@ -32,13 +32,14 @@
 | `POST /api/uploads` | 작업 ID·조회 토큰·업로드 URL 발급 |
 | `POST /api/jobs/{id}/submit` | 업로드를 확인하고 대기열에 넣기 |
 | `GET /api/jobs/{id}?token=` | 상태와 리포트(요약 수치, 그림 URL) |
-| `GET /healthz`, `/readyz`, `/metrics` | 상태 확인, Prometheus 지표 |
+| `GET /livez`, `/readyz`, `/actuator/prometheus` | 상태 확인(쿠버네티스 프로브), Prometheus 지표 |
 
 ### 1.3 데이터 모델 (초안)
 
-- `jobs`: `id`, `token_hash`, `status`(queued·running·done·failed), `video_key`, `video_sha256`, `attempts`, `lease_until`, `worker_id`, `created_at`, `started_at`, `finished_at`, `error`, `result_prefix`, `pipeline_version`
-- `artifacts`: `video_sha256` → `pose_key`, `roll_key`, `pipeline_version` (중간 산출물 재사용)
-- 대기열은 `jobs`에서 `SELECT … FOR UPDATE SKIP LOCKED`로 가져간다. v2에서는 `lease_until`이 지난 running 작업을 다시 queued로 돌린다(6장 S1).
+- `jobs`: `id`, `token_hash`, `status`(uploading·queued·running·done·failed), `video_key`, `size_bytes`, `video_sha256`, `attempts`, `worker_id`, `created_at`(URL 발급), `submitted_at`(접수, 리포트 시간 SLI의 시작), `started_at`, `finished_at`, `error`, `result_prefix`, `pipeline_version`, `stage_seconds`(단계별 처리 시간)
+- `artifacts`: (`video_sha256`, `pipeline_version`) → `pose_key`, `roll_key` (중간 산출물 재사용)
+- 대기열은 `jobs`에서 `SELECT … FOR UPDATE SKIP LOCKED`로 가져간다. v1에는 리스가 없고, S1 v2에서 `lease_until`을 마이그레이션으로 더해 기한이 지난 running 작업을 다시 queued로 돌린다(6장).
+- 구현: `app/api/src/main/resources/db/migration/V1__init.sql`
 
 ## 2. 우선순위와 트레이드오프
 

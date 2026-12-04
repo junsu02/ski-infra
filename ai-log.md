@@ -14,6 +14,12 @@
 | 2026-12-04 | 내 프로젝트 중 주제 후보 추리기 | 저장소별 커밋 작성자·기술 스택·README·설계 문서를 직접 조회 | ski-ai(AI 스키강사) 선정 |
 | 2026-12-04 | 과제용 MVP 범위·수치 목표·아키텍처 초안 | 파이프라인 진입점(`run.py`), 결과 파일·영상 크기를 직접 확인 | `docs/SPEC.md` 초안 |
 | 2026-12-04 | 필요한 도구 설치 명령 안내와 설치 | 설치 후 도구별 버전 출력, `brew info`, tflint 공식 README, 설치 로그 | tflint는 공식 tap, checkov는 Docker 이미지로 대체 (틀린 사례 3) |
+| 2026-12-04 | 과제용 독립 저장소 만들기 | 커밋 전·후 `gitleaks dir`·`gitleaks git` 0건 | 본인 GitHub 비공개 저장소 |
+| 2026-12-04 | 파이프라인 복사, 워커 이미지(linux/amd64) | 원본과 `diff -rq` 동일, 네트워크를 끊은 컨테이너에서 모델 로드·한글 글꼴·CPU 추론 확인 | `app/worker` |
+| 2026-12-04 | Spring Boot API(업로드 URL·접수·조회) | Initializr 결과물의 Gradle wrapper 체크섬을 공식값과 대조, 단위 3개 + Testcontainers PostgreSQL 통합 7개 테스트 | 첫 실행은 테스트 설정 클래스 접근 범위 때문에 컴파일 실패 → 고친 뒤 10개 통과 |
+| 2026-12-04 | 로컬 compose(SeaweedFS 버킷·30일 보존 초기화) | 초기화를 일부러 두 번 돌려 봄 | 두 번째에 실패하는 문제 발견 (틀린 사례 4) |
+| 2026-12-04 | compose 전체 실행 | `docker compose up --wait`의 헬스체크 | API 이미지(eclipse-temurin JRE)에 curl이 없는데 헬스체크에 curl을 써서 unhealthy → bash `/dev/tcp`로 바꾼 뒤 4개 서비스 healthy |
+| 2026-12-04 | 업로드 → 접수 → 워커 처리 흐름 | 사람이 없는 합성 영상으로 끝까지 실행, 워커 로그·DB 상태 확인 | 흐름 동작, 무인 영상이 포즈 단계 170초를 쓰는 문제 발견 (`tests/baseline/README.md`) |
 
 ## AI가 틀린 사례
 
@@ -37,3 +43,10 @@
 - 틀린 내용: `brew install tflint trivy checkov k6 gitleaks conftest`를 안내했다. tflint는 Homebrew 기본 저장소(homebrew/core)에 더 이상 없어서 명령 전체가 멈췄고, 나머지 다섯 개도 하나도 설치되지 않았다. 쿠버네티스 배포에 필요한 helm은 목록에서 빠뜨렸다.
 - 알아챈 방법: 사람이 명령을 실행하자 `No available formula with the name "tflint"` 경고가 나왔다. 도구별 설치 여부를 출력해 보고, `brew info tflint`와 tflint 공식 README의 설치 절을 확인했다.
 - 고친 방법: tflint는 README대로 공식 tap의 cask로 설치했고, 나머지와 helm은 Homebrew로 다시 설치한 뒤 버전을 출력해 확인했다. checkov는 Homebrew 설치가 gcc 의존성(Xcode Command Line Tools 필요)에서 실패해 공식 Docker 이미지로 돌리기로 했다. 이후 설치 명령은 공식 문서에서 확인한 뒤 안내한다.
+
+### 4. 다시 실행하면 실패하는 초기화 스크립트를 만듦 (2026-12-04)
+
+- 맡긴 일: 로컬 compose에서 객체 저장소 버킷을 만들고 영상 경로에 30일 보존 기간을 거는 초기화 스크립트
+- 틀린 내용: `s3.bucket.create`를 조건 없이 실행하게 만들었다. 버킷이 이미 있으면 `bucket ski already exists`로 종료 코드 1이 나고, API가 이 초기화의 성공을 기다리도록 묶여 있어서 두 번째 `docker compose up`부터 API가 뜨지 않는다.
+- 알아챈 방법: 초기화가 멱등인지 보려고 일부러 두 번 돌려 봤다.
+- 고친 방법: 버킷 목록을 먼저 조회해 없을 때만 만들게 바꾸고, 두 번 연속 실행해 둘 다 종료 코드 0인 것을 확인했다. compose를 다시 올릴 때마다 도는 단계는 두 번 돌려 보는 것을 확인 절차에 넣는다.
