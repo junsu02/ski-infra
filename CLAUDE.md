@@ -1,0 +1,44 @@
+# CLAUDE.md — 인프라 설계 및 구축 최종 과제
+
+이 저장소에서 일하는 AI 에이전트(Claude Code 등)가 따르는 작업 규칙이다. 무엇을 만드는지는 `docs/SPEC.md`, 채점 근거는 `docs/EVIDENCE.md`에 있다. 스펙이나 이 규칙을 벗어나야 하면 먼저 사람에게 묻는다.
+
+## 한 줄 요약
+
+스키 영상을 올리면 포즈 추정으로 턴 리듬·몸 기울기·전환 주춤을 재서 리포트를 주는 서비스를 Solid Cloud(Apache CloudStack) 위에 Terraform + k3s로 구축하고 성능·가용성·비용을 측정한다. API는 Spring Boot(Java), 워커는 Python이다. 분석 파이프라인은 본인 프로젝트 ski-ai에서 복사해 온다. 1순위 성능·확장, 2순위 비용 효율.
+
+## 원본 ski-ai와의 관계
+
+- 이 저장소는 원본 ski-ai(`~/Desktop/겨울창업/ski-ai`)와 분리한 과제용 프로젝트다. 원본은 읽기만 하고 수정·커밋하지 않는다.
+- 파이프라인은 원본에 커밋된 버전을 `app/worker/pipeline/`에 복사한다. 원본 커밋 해시와 과제용으로 바꾼 점은 `app/worker/pipeline/SOURCE.md`에 적는다.
+- 바꾼 점은 나중에 원본과 합칠 수 있게 작게 나눠 커밋한다. 합칠지는 과제를 마친 뒤 사람이 정한다.
+
+## 절대 규칙
+
+1. 실제 시크릿을 읽거나 출력하거나 커밋하지 않는다: API 키, 비밀번호, `*.tfvars`, `*.tfstate`, kubeconfig, `.env`, 키 파일. 값이 필요하면 사람이 환경 변수(`TF_VAR_*` 등)로 넣는다. 저장소에는 `terraform.tfvars.example`, `.env.example` 같은 예시만 둔다.
+2. 인프라를 바꾸는 명령(`terraform apply`·`destroy`, `kubectl apply`·`delete`, `helm install`·`upgrade`·`uninstall`)은 사람이 plan·diff를 확인하고 승인한 뒤에만 실행한다. 자동 승인으로 실행하지 않는다.
+3. 콘솔에서 자원을 만들지 않는다. 인프라 자원은 전부 Terraform으로 만든다. Provider가 지원하지 않는 자원만 예외이며, 그때는 자원 이름과 사유를 리포트에 적고 스크립트로 대신한다.
+4. 사람이 찍힌 영상과 실제 개인정보는 저장소·리포트·캡처에 넣지 않는다. 테스트 영상은 저장소 밖에 둔다.
+5. 부하·장애 시험은 내 Solid Cloud 환경에만 한다. 외부 서비스를 시험 대상으로 삼지 않는다.
+
+## 통과 조건: "다 됐다"고 하기 전에 확인한다
+
+- Terraform: `terraform fmt -check -recursive`, `terraform validate`, `tflint`, `checkov -d terraform`이 통과해야 한다. 조치하지 않은 항목은 사유를 `docs/REPORT.md` 4.3절에 남긴다.
+- 정책: `terraform show -json` 결과에 `conftest test`가 통과해야 한다.
+- 앱: 단위 테스트가 통과해야 한다. 컨테이너 이미지는 `linux/amd64`로 빌드한다(개발 PC가 Apple Silicon이다).
+- 커밋 전: `gitleaks` 결과가 0건이어야 한다.
+
+## 기록 규칙
+
+- 수치를 낼 때는 원시 결과(k6 요약 JSON, 쿼리 결과, 로그)를 `tests/`나 `scenarios/`에 남기고, 측정 조건(일시·도구·반복 횟수·영상 길이)을 함께 적는다.
+- 캡처는 `evidence/<항목번호>-<내용>.png`로 저장한다(예: `evidence/4.1-k6-baseline.png`). IP·계정·키는 가린다.
+- 시나리오는 `scenarios/S<번호>/`에 분 단위 타임라인·로그·전후 수치·포스트모템을 둔다.
+- AI가 틀린 것을 발견하면 바로 `ai-log.md`의 "AI가 틀린 사례"에 적는다: 맡긴 일 / 틀린 내용 / 알아챈 방법 / 고친 방법.
+
+## 환경 메모
+
+- Solid Cloud는 Apache CloudStack(`https://dku.kloud.zone`)이다. Terraform provider는 W9 실습과 같은 `cloudstack/cloudstack ~> 0.5.0`을 쓴다. 배포와 접속은 OpenVPN에 연결한 상태에서만 된다.
+- 기존 네트워크(Shared Network 등)를 쓸 때는 이름으로 조회하는 data source가 없어서 ID를 변수로 받는다(W9).
+- 운영 서버에는 CoreML이 없으므로 파이프라인은 항상 CPU(FP32) 경로(`--cpu`)로 돌린다.
+- 저장소는 본인 GitHub의 비공개 저장소다. 공개로 바꿀지는 사람이 정한다(`docs/SPEC.md` 9장).
+- 도구 설치: tflint는 Homebrew 기본 저장소에 없어 공식 tap으로 설치한다(`brew install --cask terraform-linters/tap/tflint`). checkov는 Homebrew 설치가 gcc 의존성(Xcode Command Line Tools 필요)에서 실패해서 공식 Docker 이미지(`bridgecrew/checkov`)로 실행한다.
+- 제출 파일은 `학번_이름_최종과제.zip`이다. `.terraform/`, state, 실제 tfvars, `.env`, 키, 영상은 넣지 않는다.
