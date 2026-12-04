@@ -46,7 +46,7 @@ scripts/e2e.sh <영상.mp4>          # 업로드 → 접수 → 분석 → 리�
 | `terraform/` | 인프라 코드, 정책(`policy/`) |
 | `app/` | `api/`(Spring Boot), `worker/`(Python, 분석 파이프라인은 ski-ai에서 복사) |
 | `config/` | k3s·Helm 값·매니페스트, `local/`(compose용 SeaweedFS 스크립트) |
-| `scripts/` | `dev-env.sh`(로컬 .env), `e2e.sh`(한 건 처리 시간 측정) |
+| `scripts/` | `dev-env.sh`(로컬 .env), `e2e.sh`(한 건 처리 시간 측정), `detect-path-stats.py`(작업별 검출 경로·재검색 횟수) |
 | `tests/` | 부하 테스트(k6)와 측정 결과 |
 | `scenarios/` | 시나리오별 타임라인·로그·포스트모템 |
 | `evidence/` | 캡처 |

@@ -27,6 +27,8 @@ while :; do
 done
 t2=$(date +%s)
 echo "결과 $st: 접수 → 완료 $((t2 - t1))초"
+fig=$(printf '%s' "$r" | field "['report']['figures']['inclination']" 2> /dev/null || true)
+[ -n "$fig" ] && echo "리포트 그림 URL(inclination) 응답: $(curl -s -o /dev/null -w '%{http_code}' "$fig")"
 dur=""
 command -v ffprobe > /dev/null && dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video" || true)
 printf '%s' "$r" | UPLOAD_S=$((t1 - t0)) DONE_S=$((t2 - t1)) VIDEO_BYTES=$size VIDEO_S="$dur" API="$api" python3 -c '
