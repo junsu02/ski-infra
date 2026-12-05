@@ -68,7 +68,7 @@ public class JobService {
 		return authorized(id, token);
 	}
 
-	/** 상태와, 끝났으면 리포트(분석 JSON과 그림 URL). */
+	/** 상태와, 끝났으면 리포트(분석 JSON, 그림·결과 영상 URL). */
 	JobResponse view(UUID id, String token) {
 		Job job = authorized(id, token);
 		Report report = null;
@@ -76,9 +76,19 @@ public class JobService {
 			String analysis = storage.readText(job.resultPrefix() + "analysis.json").orElse(null);
 			Map<String, String> figures = new LinkedHashMap<>();
 			FIGURES.forEach(f -> figures.put(f, storage.presignDownload(job.resultPrefix() + f + ".png")));
-			report = new Report(analysis, figures);
+			String overlay = overlayKey(job.videoKey());
+			String video = storage.size(overlay).isPresent() ? storage.presignDownload(overlay) : null;
+			report = new Report(analysis, figures, video);
 		}
 		return JobResponse.of(job, report);
+	}
+
+	/**
+	 * 결과 영상 키: 원본 키의 .mp4를 .overlay.mp4로. 사람이 보이는 영상은 모두 videos/ 아래에 둬서 원본과 함께 30일 뒤
+	 * 지워진다. 워커(worker.py overlay_key)와 같은 규칙이다.
+	 */
+	static String overlayKey(String videoKey) {
+		return videoKey.replaceFirst("\\.mp4$", "") + ".overlay.mp4";
 	}
 
 	/** 작업이 없거나 토큰이 틀리면 똑같이 404를 준다(작업이 있는지 알려 주지 않는다). */

@@ -81,19 +81,33 @@ class JobFlowTest {
 	@Test
 	void doneJobReturnsReport() throws Exception {
 		Created job = createUpload(1000);
-		jdbc.sql("UPDATE jobs SET status = 'done', result_prefix = :p, stage_seconds = '{\"pose\": 12.5}'::jsonb "
-				+ "WHERE id = :id")
-			.param("p", "results/" + job.id() + "/")
-			.param("id", UUID.fromString(job.id()))
-			.update();
+		markDone(job);
 		given(storage.readText("results/" + job.id() + "/analysis.json")).willReturn(Optional.of("{\"turns\": [1, 2]}"));
 		given(storage.presignDownload(anyString())).willReturn("http://localhost:8333/fig.png");
+		// 결과 영상은 원본 옆(videos/, 30일 보존)에 있다
+		String overlay = "videos/" + job.id() + ".overlay.mp4";
+		given(storage.size(overlay)).willReturn(OptionalLong.of(5000));
+		given(storage.presignDownload(overlay)).willReturn("http://localhost:8333/overlay.mp4");
 
 		mvc.perform(get("/api/jobs/{id}", job.id()).param("token", job.token()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.stageSeconds.pose").value(12.5))
 			.andExpect(jsonPath("$.report.analysis.turns.length()").value(2))
-			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"));
+			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"))
+			.andExpect(jsonPath("$.report.video").value("http://localhost:8333/overlay.mp4"));
+	}
+
+	@Test
+	void doneJobWithoutOverlay() throws Exception {
+		// 결과 영상을 만들지 못했거나 30일이 지나 지워졌으면 URL을 주지 않는다(화면은 리포트만 보여 준다)
+		Created job = createUpload(1000);
+		markDone(job);
+		given(storage.presignDownload(anyString())).willReturn("http://localhost:8333/fig.png");
+
+		mvc.perform(get("/api/jobs/{id}", job.id()).param("token", job.token()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"))
+			.andExpect(jsonPath("$.report.video").doesNotExist());
 	}
 
 	@Test
@@ -139,6 +153,14 @@ class JobFlowTest {
 		Job row = jobs.find(UUID.fromString(job.id())).orElseThrow();
 		assertThat(row.tokenHash()).isEqualTo(Tokens.hash(job.token())).isNotEqualTo(job.token());
 		assertThat(row.status()).isEqualTo("uploading");
+	}
+
+	private void markDone(Created job) {
+		jdbc.sql("UPDATE jobs SET status = 'done', result_prefix = :p, stage_seconds = '{\"pose\": 12.5}'::jsonb "
+				+ "WHERE id = :id")
+			.param("p", "results/" + job.id() + "/")
+			.param("id", UUID.fromString(job.id()))
+			.update();
 	}
 
 	private Created createUpload(long size) throws Exception {

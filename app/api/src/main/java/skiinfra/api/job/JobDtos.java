@@ -35,8 +35,11 @@ public final class JobDtos {
 
 	}
 
-	/** analysis는 워커가 만든 analysis.json을 그대로 싣는다. 그림은 만료 URL이다. */
-	public record Report(@JsonRawValue String analysis, Map<String, String> figures) {
+	/**
+	 * analysis는 워커가 만든 analysis.json을 그대로 싣는다. 그림과 video(관절·기울기를 그린 결과 영상)는 만료 URL이다.
+	 * 결과 영상은 사람이 보여서 원본처럼 30일 뒤 지워진다. 만들지 못했거나 지워졌으면 video는 null이다.
+	 */
+	public record Report(@JsonRawValue String analysis, Map<String, String> figures, String video) {
 	}
 
 }

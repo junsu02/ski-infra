@@ -1,5 +1,5 @@
 #!/bin/sh
-# 업로드 → 접수 → 분석 → 리포트를 한 번 돌리고 걸린 시간을 찍는다.
+# 업로드 → 접수 → 분석 → 리포트·결과 영상을 한 번 돌리고 걸린 시간을 찍는다.
 #   scripts/e2e.sh <영상.mp4> [API 주소, 기본 http://localhost:8080]
 #   RECORD=tests/baseline/<파일>.jsonl NOTE="측정 조건" scripts/e2e.sh <영상.mp4>   # 결과를 JSON 한 줄로 쌓는다
 # 영상은 저장소 밖에 둔다(CLAUDE.md 규칙 4). 조회 토큰과 영상 파일 이름은 기록하지 않는다.
@@ -29,9 +29,21 @@ t2=$(date +%s)
 echo "결과 $st: 접수 → 완료 $((t2 - t1))초"
 fig=$(printf '%s' "$r" | field "['report']['figures']['inclination']" 2> /dev/null || true)
 [ -n "$fig" ] && echo "리포트 그림 URL(inclination) 응답: $(curl -s -o /dev/null -w '%{http_code}' "$fig")"
+vid=$(printf '%s' "$r" | field "['report']['video']" 2> /dev/null || true)
+ov_bytes=""
+case $vid in
+  http*)
+    # 브라우저처럼 앞부분만 범위 요청한다. 206이어야 영상을 앞뒤로 옮겨 볼 수 있다. 영상 내용은 받지 않는다
+    res=$(curl -s -r 0-1023 -o /dev/null -w '%{http_code} %{content_type} %header{content-range}' "$vid")
+    echo "결과 영상 URL 응답(범위 요청): $res"
+    ov_bytes=${res##*/}
+    case $ov_bytes in '' | *[!0-9]*) ov_bytes="" ;; esac
+    ;;
+  *) echo "결과 영상: 없음" ;;
+esac
 dur=""
 command -v ffprobe > /dev/null && dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video" || true)
-printf '%s' "$r" | UPLOAD_S=$((t1 - t0)) DONE_S=$((t2 - t1)) VIDEO_BYTES=$size VIDEO_S="$dur" API="$api" python3 -c '
+printf '%s' "$r" | UPLOAD_S=$((t1 - t0)) DONE_S=$((t2 - t1)) VIDEO_BYTES=$size VIDEO_S="$dur" OVERLAY_BYTES="$ov_bytes" API="$api" python3 -c '
 import datetime, json, os, sys
 d = json.load(sys.stdin)
 print("단계별 시간(초):", d.get("stageSeconds"))
@@ -48,6 +60,7 @@ if os.environ.get("RECORD"):
         "video_bytes": int(e["VIDEO_BYTES"]), "video_s": round(float(e["VIDEO_S"]), 2) if e.get("VIDEO_S") else None,
         "status": d["status"], "upload_s": int(e["UPLOAD_S"]), "submit_to_done_s": int(e["DONE_S"]),
         "stage_s": d.get("stageSeconds"), "error": d.get("error"),
+        "overlay_bytes": int(e["OVERLAY_BYTES"]) if e.get("OVERLAY_BYTES") else None,
     }
     with open(e["RECORD"], "a") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")

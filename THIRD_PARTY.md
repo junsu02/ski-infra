@@ -19,6 +19,10 @@
 | psycopg | 3.3.9 | LGPL-3.0 (수정 없이 동적 라이브러리로 사용) | https://github.com/psycopg/psycopg |
 | prometheus-client | 0.26.0 | Apache-2.0 AND BSD-2-Clause | https://github.com/prometheus/client_python |
 | 나눔글꼴 (Debian `fonts-nanum`) | 데비안 trixie 패키지 | SIL OFL 1.1 | https://packages.debian.org/trixie/fonts-nanum |
+| FFmpeg (Debian `ffmpeg`) | 7.1.5 (`7:7.1.5-0+deb13u1`) | GPL-2.0-or-later (libx264 등 GPL 구성 요소를 넣은 데비안 빌드) | https://ffmpeg.org, https://packages.debian.org/trixie/ffmpeg |
+| x264 (Debian `libx264-164`) | `2:0.164.3108+git31e19f9-2+b1` | GPL-2.0-or-later | https://www.videolan.org/developers/x264.html |
+
+- FFmpeg는 결과 영상을 H.264로 인코딩할 때 `render.py`가 별도 프로그램으로 실행한다(원본 ski-ai와 같은 방식). 코드에 링크하거나 고치지 않는다. 워커 이미지에 GPL 프로그램이 들어 있으므로, 이미지를 밖에 배포하게 되면 해당 소스(데비안 소스 패키지)를 함께 안내한다.
 
 ## 모델 가중치 (이미지 빌드 때 받음)
 
