@@ -1,0 +1,50 @@
+# 2026-12-04 로컬 linux/arm64 실행 기록 (Mac M1 Docker Desktop, VM 8 CPU), 파이프라인 ski-ai-97d7bd7.infra1
+# jobs 테이블 조회 결과다. 조회 토큰은 없다. 영상은 size_bytes로 구분한다:
+#   2603454 = 10초 클립(사람이 찍혀 저장소 밖에 둔다)    300490 = 사람 없는 3초 시험 패턴(640x360)
+#   208841 = 61초 시험 패턴(320x240 10fps)              200000 = 무작위 바이트(.mp4 확장자)
+#   9216 = 사람 없는 1.5초 시험 패턴(320x240 10fps)
+# 올린 곳: a10c54f6·8a00d680은 화면(http://localhost:8080), 나머지는 scripts/e2e.sh.
+# 워커 CPU: 4caba479부터 4개(WORKER_CPUS=4), 그 앞은 2개. 4caba479 전에 이 클립의 artifacts 행을 지워 pose·roll을 다시 계산하게 했다.
+# a10c54f6의 접수→완료(submit_to_done_s)에는 앞 작업 b1172d49를 기다린 시간이 들어 있다. run_s는 워커가 잡은 뒤부터다.
+
+    id    | status | size_bytes | submit_to_done_s | run_s |                                            stage_seconds                                            |                                                       error                                                        
+----------+--------+------------+------------------+-------+-----------------------------------------------------------------------------------------------------+--------------------------------------------------------------------------------------------------------------------
+ b1172d49 | done   |    2603454 |              257 |   256 | {"pose": 238.71, "roll": 14.27, "upload": 0.09, "figures": 2.9, "analysis": 0.07, "download": 0.09} | 
+ a10c54f6 | failed |     300490 |              286 |   110 | {"pose": 109.68, "download": 0.01}                                                                  | 영상 앞부분에서 스키어를 찾지 못했어요. 스키어가 처음부터 화면에 보이도록 뒤에서 따라가며 찍은 영상을 올려 주세요.
+ 694553d0 | failed |     208841 |                0 |     0 | {"download": 0.04}                                                                                  | 영상이 61초예요. 60초 이하로 잘라서 올려 주세요.
+ 8a00d680 | failed |     200000 |                0 |     0 | {"download": 0.06}                                                                                  | 영상을 열 수 없어요. 휴대폰으로 찍은 mp4 영상인지 확인해 주세요.
+ 4da95932 | failed |       9216 |               33 |    32 | {"pose": 31.49, "download": 0.03}                                                                   | 영상 앞부분에서 스키어를 찾지 못했어요. 스키어가 처음부터 화면에 보이도록 뒤에서 따라가며 찍은 영상을 올려 주세요.
+ 4caba479 | done   |    2603454 |              125 |   125 | {"pose": 108.63, "roll": 13.16, "upload": 0.12, "figures": 2.5, "analysis": 0.02, "download": 0.08} | 
+ a4865df8 | failed |     208841 |                2 |     0 | {"download": 0.1}                                                                                   | 영상이 61초예요. 60초 이하로 잘라서 올려 주세요.
+ 4934a7af | failed |     208841 |                1 |     0 | {"download": 0.04}                                                                                  | 영상이 61초예요. 60초 이하로 잘라서 올려 주세요.
+(8 rows)
+
+# 워커 지표 worker_jobs_total (워커를 다시 띄우면 0부터 센다. 관찰한 그대로 옮겼다)
+#   b1172d49·a10c54f6을 처리한 뒤:
+worker_jobs_total{reason="ok",result="done"} 1.0
+worker_jobs_total{reason="no_skier",result="failed"} 1.0
+#   워커를 다시 띄우고 61초 영상 1건(마지막 줄)을 처리한 뒤:
+worker_jobs_total{reason="too_long",result="failed"} 1.0
+
+# 같은 10초 클립의 analysis.json 주요 값 (워커 컨테이너에서 results/<작업 ID>/analysis.json을 읽어 나란히 찍음)
+#   03561103 = linux/amd64 에뮬레이션, CPU 2, 파이프라인 ski-ai-97d7bd7 (2026-12-04-local-mac-amd64.jsonl 2번째 줄)
+#   b1172d49 = linux/arm64, CPU 2 / 4caba479 = linux/arm64, CPU 4 (둘 다 ski-ai-97d7bd7.infra1)
+항목 | 03561103 | b1172d49 | 4caba479
+meta.frames | 240 | 240 | 240
+tracking.detected_ratio | 0.95 | 0.96 | 0.96
+tracking.pose_ok_ratio | 0.95 | 0.96 | 0.96
+tracking.skier_height_px_median | 93.0 | 94.0 | 94.0
+tracking.incl_jitter_deg | 1.51 | 1.65 | 1.65
+quality.verdict | fail | fail | fail
+rhythm.half_cycle_mean_s | 2.24 | 2.44 | 2.44
+rhythm.half_cycle_cv | 0.13 | 0.25 | 0.25
+rhythm.peak_incl_L | 18.6 | 19.4 | 19.4
+rhythm.peak_incl_R | 25.6 | 27.0 | 27.0
+rhythm.angulation_L | 4.2 | 14.4 | 14.4
+rhythm.angulation_R | 8.9 | 2.3 | 2.3
+form.parallel_dev_deg | 7.1 | 7.1 | 7.1
+form.torso_ratio | 0.95 | 0.69 | 0.69
+form.stance_ratio | 1.71 | 1.7 | 1.7
+turns | 4 | 4 | 4
+apex_t | [2.29, 4.83, 7.17, 9.0] | [1.67, 4.96, 7.12, 9.0] | [1.67, 4.96, 7.12, 9.0]
+hesitations | 1 | 1 | 1
