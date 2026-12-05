@@ -3,11 +3,15 @@
 작업 하나의 흐름
   1. 가져오기  queued → running. FOR UPDATE SKIP LOCKED라 워커 여러 대가 같은 작업을 잡지 않는다.
   2. 영상 받기  객체 저장소의 videos/<작업 ID>.mp4 → 임시 폴더, SHA-256 계산
-  3. 재사용     같은 영상의 pose.npz·roll.npz가 artifacts에 있으면 내려받는다.
+  3. 확인       영상을 열 수 있는지, 길이가 MAX_VIDEO_SECONDS(60초) 이하인지. API는 영상을 열지 않아 여기서 막는다
+  4. 재사용     같은 영상의 pose.npz·roll.npz가 artifacts에 있으면 내려받는다.
                 run_one은 pose.npz가 있으면 가장 무거운 포즈 추정을 건너뛴다.
-  4. 분석       pipeline.run.run_one (CPU FP32)
-  5. 올리기     results/<작업 ID>/ 에 analysis.json·그림, artifacts/<SHA-256>/<파이프라인 버전>/ 에 pose.npz·roll.npz
-  6. 기록       done 또는 failed와 단계별 시간(stage_seconds)
+  5. 분석       pipeline.run.run_one (CPU FP32)
+  6. 올리기     results/<작업 ID>/ 에 analysis.json·그림, artifacts/<SHA-256>/<파이프라인 버전>/ 에 pose.npz·roll.npz
+  7. 기록       done 또는 failed와 단계별 시간(stage_seconds)
+
+실패 문구(jobs.error)는 화면에 그대로 보인다. 사용자가 영상을 바꿔서 고칠 수 있는 실패(UserError)는 고치는 방법을,
+그 밖의 오류는 예외 이름과 내용을 적는다. 지표 worker_jobs_total의 reason 라벨로 둘을 나눠 센다.
 
 v1에는 리스가 없다. 작업을 잡은 워커가 죽으면 그 작업은 running으로 남는다(시나리오 S1에서 고친다).
 """
@@ -25,6 +29,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import boto3
+import cv2
 import psycopg
 from botocore.config import Config
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
@@ -38,9 +43,11 @@ log = logging.getLogger('worker')
 PIPELINE_VERSION = os.environ.get('PIPELINE_VERSION', 'ski-ai-97d7bd7.infra1')
 WORKER_ID = os.environ.get('WORKER_ID') or socket.gethostname()
 POLL_SECONDS = float(os.environ.get('POLL_SECONDS', '2'))
+MAX_VIDEO_SECONDS = float(os.environ.get('MAX_VIDEO_SECONDS', '60'))
 FIGURES = ('inclination', 'form', 'tiles', 'roll', 'roll_check')
 
-JOBS = Counter('worker_jobs_total', '끝낸 작업 수', ['result'])
+# reason: ok, 사용자 영상 문제(too_long·unreadable·no_skier·no_turns), 그 밖의 오류(error)
+JOBS = Counter('worker_jobs_total', '끝낸 작업 수', ['result', 'reason'])
 STAGE = Histogram('worker_stage_seconds', '단계별 처리 시간(초)', ['stage'],
                   buckets=(1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800))
 REUSE = Counter('worker_artifact_lookups_total', '중간 산출물(pose·roll) 재사용 조회', ['hit'])
@@ -108,6 +115,38 @@ def sha256_of(path: Path) -> str:
     return h.hexdigest()
 
 
+class UserError(Exception):
+    """사용자가 영상을 바꿔서 고칠 수 있는 실패. 메시지가 화면에 그대로 보인다."""
+
+    def __init__(self, reason: str, message: str):
+        super().__init__(message)
+        self.reason = reason
+
+
+def check_video(path: Path) -> None:
+    """분석 전에 영상을 열어 본다. 60초 넘는 영상 하나가 워커를 오래 붙잡지 않게 길이를 먼저 막는다."""
+    cap = cv2.VideoCapture(str(path))
+    try:
+        fps, frames = cap.get(cv2.CAP_PROP_FPS), cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        readable = cap.isOpened() and fps > 0 and frames > 0
+    finally:
+        cap.release()
+    if not readable:
+        raise UserError('unreadable', '영상을 열 수 없어요. 휴대폰으로 찍은 mp4 영상인지 확인해 주세요.')
+    seconds = frames / fps
+    if seconds > MAX_VIDEO_SECONDS + 0.5:
+        raise UserError('too_long', f'영상이 {seconds:.0f}초예요. {MAX_VIDEO_SECONDS:.0f}초 이하로 잘라서 올려 주세요.')
+
+
+def no_turns(out: Path) -> bool:
+    """분석까지 했는데 턴이 하나도 없으면 그림 단계에서 실패한다. 이때는 영상 문제로 알린다."""
+    p = out / 'analysis.json'
+    try:
+        return p.exists() and not json.loads(p.read_text()).get('turns')
+    except ValueError:
+        return False
+
+
 def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> None:
     with tempfile.TemporaryDirectory(prefix='job-') as tmp:
         work = Path(tmp)
@@ -119,6 +158,7 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
         s3.download_file(bucket, video_key, str(video))
         sha = sha256_of(video)
         _timings['download'] = time.perf_counter() - t0
+        check_video(video)
 
         with db.cursor() as cur:
             cur.execute('SELECT pose_key, roll_key FROM artifacts WHERE video_sha256 = %s AND pipeline_version = %s',
@@ -130,8 +170,17 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
             if hit[1]:
                 s3.download_file(bucket, hit[1], str(out / 'roll.npz'))
 
-        P.run_one(str(video), SimpleNamespace(out=str(work), force=False, no_roll=False, cpu=True,
-                                              render=False, view='behind'))
+        try:
+            P.run_one(str(video), SimpleNamespace(out=str(work), force=False, no_roll=False, cpu=True,
+                                                  render=False, view='behind'))
+        except P.T.NoSkierError as e:
+            raise UserError('no_skier', '영상 앞부분에서 스키어를 찾지 못했어요. 스키어가 처음부터 화면에 보이도록 '
+                                        '뒤에서 따라가며 찍은 영상을 올려 주세요.') from e
+        except Exception as e:
+            if no_turns(out):
+                raise UserError('no_turns', '영상에서 턴을 찾지 못했어요. 턴이 4개 이상 들어가게 찍은 영상을 '
+                                            '올려 주세요.') from e
+            raise
 
         t0 = time.perf_counter()
         prefix = f'results/{job_id}/'
@@ -158,10 +207,10 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
                         (sha, prefix, PIPELINE_VERSION, Jsonb(_rounded()), job_id))
 
 
-def fail(db: psycopg.Connection, job_id, err: Exception) -> None:
+def fail(db: psycopg.Connection, job_id, message: str) -> None:
     with db.cursor() as cur:
         cur.execute("UPDATE jobs SET status = 'failed', finished_at = now(), error = %s, stage_seconds = %s "
-                    'WHERE id = %s', (f'{type(err).__name__}: {err}'[:500], Jsonb(_rounded()), job_id))
+                    'WHERE id = %s', (message[:500], Jsonb(_rounded()), job_id))
 
 
 def _on_term(signum, frame):
@@ -190,19 +239,23 @@ def main() -> None:
             t0 = time.perf_counter()
             try:
                 process(db, s3, bucket, job_id, video_key)
-                result = 'done'
+                result, reason = 'done', 'ok'
+            except UserError as e:
+                log.info('작업 실패(영상 문제 %s) %s', e.reason, job_id)
+                fail(db, job_id, str(e))
+                result, reason = 'failed', e.reason
             except Exception as e:  # 한 작업이 실패해도 워커는 다음 작업으로 넘어간다
                 log.exception('작업 실패 %s', job_id)
-                fail(db, job_id, e)
-                result = 'failed'
+                fail(db, job_id, f'분석 중 오류가 났어요 ({type(e).__name__}: {e})')
+                result, reason = 'failed', 'error'
             finally:
                 BUSY.set(0)
             total = time.perf_counter() - t0
-            JOBS.labels(result).inc()
+            JOBS.labels(result, reason).inc()
             for stage, sec in _timings.items():
                 STAGE.labels(stage).observe(sec)
             STAGE.labels('total').observe(total)
-            log.info(json.dumps({'job': str(job_id), 'result': result, 'total_s': round(total, 2),
+            log.info(json.dumps({'job': str(job_id), 'result': result, 'reason': reason, 'total_s': round(total, 2),
                                  'stage_s': _rounded()}, ensure_ascii=False))
 
 
