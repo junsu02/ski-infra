@@ -23,17 +23,22 @@
 
 ### 로컬 (docker compose)
 
-API(Spring Boot)·워커(Python)·PostgreSQL·SeaweedFS(S3 호환)를 한 번에 띄운다. 이미지는 운영과 같은 linux/amd64가 기본이다.
+화면(nginx)·API(Spring Boot)·워커(Python)·PostgreSQL·SeaweedFS(S3 호환)를 한 번에 띄운다. 이미지는 운영과 같은 linux/amd64가 기본이다.
 
 ```bash
 scripts/dev-env.sh                 # 처음 한 번: .env를 무작위 값으로 만든다(커밋 안 함)
 docker compose up -d --build --wait
-scripts/e2e.sh <영상.mp4>          # 업로드 → 접수 → 분석 → 리포트, 걸린 시간 출력
+open http://localhost:8080         # 화면에서 영상을 올리고 진행 상황, 결과 영상·참고 점수·장면별 감점과 리포트를 본다
+scripts/e2e.sh <영상.mp4>          # 또는 명령줄로: 업로드 → 접수 → 분석 → 리포트·결과 영상·참고 점수, 걸린 시간과 결과 화면 링크 출력
+docker compose stop                # 멈추기 (데이터까지 지우려면 docker compose down -v)
 ```
 
-- API: `http://localhost:8080` (`/readyz`, `/actuator/prometheus`), 워커 지표: `http://localhost:9100/metrics`
-- 영상은 저장소 밖에 둔다. 본인이 찍혔고 얼굴이 식별되지 않는 클립만 쓴다.
+- 화면·입구: `http://localhost:8080`. 이 주소 하나가 `/api/`는 API로, `/ski/`는 객체 저장소로 넘긴다(만료 URL 업로드·그림·결과 영상). 결과 링크는 `#/jobs/<작업 ID>/<토큰>` 모양이고, 그 브라우저의 "올린 영상" 목록에 남는다.
+- Mac(Apple Silicon)에서 시연할 때는 `PLATFORM=linux/arm64 WORKER_CPUS=4 docker compose up -d --build --wait`로 띄우면 10초 클립이 약 2분 걸린다(기본값 amd64·CPU 2에서는 약 5.5분, `tests/baseline/README.md`). 처리 시간 기준선은 운영과 같은 amd64·CPU 2로 잰다.
+- 확인용 포트: API `http://localhost:8081` (`/readyz`, `/actuator/prometheus`), 워커 지표 `http://localhost:9100/metrics`, PostgreSQL 5432. 객체 저장소는 호스트에 따로 열지 않는다.
+- 영상은 저장소 밖에 둔다. 본인이 찍혔고 얼굴이 식별되지 않는 클립만 쓴다. 결과 화면 맨 위의 결과 영상(관절·몸 기울기를 그린 영상)에도 사람이 보이므로 캡처하지 않는다. 원본과 결과 영상은 30일 뒤 지워진다.
 - API 테스트: `cd app/api && ./gradlew test` (Docker 필요, Testcontainers로 PostgreSQL을 띄운다)
+- 점수 규칙 테스트: `python3 -m unittest discover -s app/worker/tests` (외부 라이브러리 없음). 참고 점수의 기준값은 임시이고 검정 점수가 아니다. 기준은 `app/worker/scoring.py` 위쪽 상수에 모여 있다.
 
 ### 클러스터 (Solid Cloud)
 
@@ -44,7 +49,7 @@ scripts/e2e.sh <영상.mp4>          # 업로드 → 접수 → 분석 → 리�
 | 폴더 | 내용 |
 |---|---|
 | `terraform/` | 인프라 코드, 정책(`policy/`) |
-| `app/` | `api/`(Spring Boot), `worker/`(Python, 분석 파이프라인은 ski-ai에서 복사) |
+| `app/` | `web/`(화면, 정적 HTML·JS + nginx 입구), `api/`(Spring Boot), `worker/`(Python, 분석 파이프라인은 ski-ai에서 복사) |
 | `config/` | k3s·Helm 값·매니페스트, `local/`(compose용 SeaweedFS 스크립트) |
 | `scripts/` | `dev-env.sh`(로컬 .env), `e2e.sh`(한 건 처리 시간 측정), `detect-path-stats.py`(작업별 검출 경로·재검색 횟수) |
 | `tests/` | 부하 테스트(k6)와 측정 결과 |

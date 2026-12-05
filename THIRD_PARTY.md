@@ -43,6 +43,10 @@
 | Testcontainers (테스트만) | 2.0.5 | MIT | https://github.com/testcontainers/testcontainers-java |
 | Gradle (wrapper) | 9.9.3 | Apache-2.0 | https://gradle.org |
 
+## 화면 (`app/web`)
+
+외부 JS·CSS 라이브러리와 웹 글꼴 없이 직접 작성했다(글꼴은 기기의 시스템 글꼴). nginx 이미지는 아래 표에 있다.
+
 ## 실행 환경·저장소 (컨테이너 이미지)
 
 | 이름 | 버전 | 라이선스 | 출처 |
@@ -51,6 +55,7 @@
 | Eclipse Temurin (`eclipse-temurin:25-jre`) | 25 | GPL-2.0 with Classpath Exception | https://adoptium.net |
 | PostgreSQL (`postgres:18.7-alpine`) | 18.7 | PostgreSQL License | https://www.postgresql.org |
 | SeaweedFS (`chrislusf/seaweedfs`) | 4.56 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
+| nginx (`nginxinc/nginx-unprivileged:1.30.6-alpine`, 화면·입구 `app/web`) | 1.30.6 | BSD-2-Clause (이미지 빌드 파일은 Apache-2.0, 알파인 패키지는 각자) | https://github.com/nginx/nginx, https://github.com/nginxinc/docker-nginx-unprivileged |
 
 ## 개발·검증 도구 (배포물에 넣지 않음)
 

@@ -1,9 +1,11 @@
 # 로컬 개발·기준선 측정용(D1). 클러스터 배포는 config/ 아래 매니페스트로 한다.
 #   scripts/dev-env.sh      # 처음 한 번: .env를 무작위 값으로 만든다(커밋하지 않는다)
-#   docker compose up -d --build
-#   scripts/e2e.sh <영상.mp4>
-# 이미지는 운영과 같은 linux/amd64가 기본이다. Mac에서 빠르게 돌리려면 .env에 PLATFORM=linux/arm64.
-# 포트는 모두 127.0.0.1에만 연다.
+#   docker compose up -d --build --wait
+#   브라우저로 http://localhost:8080 을 연다. 또는 scripts/e2e.sh <영상.mp4>
+# 이미지는 운영과 같은 linux/amd64, 워커 CPU는 2개가 기본이다. Mac에서 시연할 때는 .env에
+# PLATFORM=linux/arm64, WORKER_CPUS=4 (10초 클립 333초 → 127초, tests/baseline/README.md).
+# 포트는 모두 127.0.0.1에만 연다. 브라우저 입구는 web(8080) 하나이고, 화면·API·객체 저장소를
+# 경로로 나눠 넘긴다(운영의 ingress와 같은 모양). API 8081, DB 5432, 워커 지표 9100은 확인용이다.
 name: ski
 
 services:
@@ -33,8 +35,7 @@ services:
     volumes:
       - ./config/local/seaweedfs-start.sh:/start.sh:ro
       - s3data:/data
-    ports:
-      - 127.0.0.1:8333:8333
+    # 호스트 포트를 열지 않는다. 브라우저는 web의 /ski/ 경로로 만료 URL을 쓴다
     healthcheck:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 8333 && nc -z 127.0.0.1 8888"]
       interval: 5s
@@ -62,12 +63,12 @@ services:
       DATABASE_USER: ski
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       S3_ENDPOINT: http://s3:8333
-      S3_PUBLIC_ENDPOINT: http://localhost:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:8080 # 브라우저가 web을 거쳐 저장소에 닿는 주소. 서명에 이 Host가 들어간다
       S3_BUCKET: ski
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
     ports:
-      - 127.0.0.1:8080:8080
+      - 127.0.0.1:8081:8080 # 확인용(/readyz, /actuator/prometheus). 브라우저는 web의 /api/로 온다
     depends_on:
       postgres:
         condition: service_healthy
@@ -86,13 +87,26 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
     ports:
       - 127.0.0.1:9100:9100
-    # 운영 워커(Medium VM 2 vCPU)에 맞춘다
-    cpus: 2
+    # 운영 워커(Medium VM 2 vCPU)에 맞춘다. 시연 때 더 빨리 보려면 WORKER_CPUS=4 (기준선은 2로 잰다)
+    cpus: ${WORKER_CPUS:-2}
     mem_limit: 3g
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy # API가 Flyway로 테이블을 만든 뒤에 뜬다
+
+  # 화면과 단 하나의 입구. nginx가 정적 파일을 주고 /api/는 API로, /ski/는 객체 저장소로 넘긴다
+  web:
+    build: ./app/web
+    image: ski-web:dev
+    platform: ${PLATFORM:-linux/amd64}
+    ports:
+      - 127.0.0.1:8080:8080
+    depends_on:
+      api:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
 
 volumes:
   pgdata:

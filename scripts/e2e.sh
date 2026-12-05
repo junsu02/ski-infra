@@ -1,8 +1,9 @@
 #!/bin/sh
 # 업로드 → 접수 → 분석 → 리포트·결과 영상·참고 점수를 한 번 돌리고 걸린 시간을 찍는다.
-#   scripts/e2e.sh <영상.mp4> [API 주소, 기본 http://localhost:8080]
+#   scripts/e2e.sh <영상.mp4> [입구 주소, 기본 http://localhost:8080(web)]
 #   RECORD=tests/baseline/<파일>.jsonl NOTE="측정 조건" scripts/e2e.sh <영상.mp4>   # 결과를 JSON 한 줄로 쌓는다
 # 영상은 저장소 밖에 둔다(CLAUDE.md 규칙 4). 조회 토큰과 영상 파일 이름은 기록하지 않는다.
+# 결과 화면 링크에는 토큰이 들어 있어서 터미널에만 찍고 RECORD 파일에는 넣지 않는다.
 set -eu
 video=$1
 api=${2:-http://localhost:8080}
@@ -18,6 +19,7 @@ curl -fsS -X PUT -H 'Content-Type: video/mp4' --data-binary "@$video" "$url" > /
 t1=$(date +%s)
 curl -fsS -X POST "$api/api/jobs/$id/submit?token=$token" > /dev/null
 echo "작업 $id 접수: 영상 $((size / 1024))KB, 업로드 $((t1 - t0))초"
+echo "결과 화면: $api/#/jobs/$id/$token"
 
 while :; do
   r=$(curl -fsS "$api/api/jobs/$id?token=$token")
