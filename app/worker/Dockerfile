@@ -29,7 +29,7 @@ COPY --chown=app:app fetch_models.py ./
 RUN python fetch_models.py \
  && python -c "import matplotlib.font_manager"
 
-COPY --chown=app:app worker.py scoring.py ./
+COPY --chown=app:app worker.py scoring.py coach.py ./
 EXPOSE 9100
 HEALTHCHECK --interval=30s --timeout=5s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/metrics', timeout=3)" || exit 1

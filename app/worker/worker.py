@@ -8,8 +8,10 @@
                 run_one은 pose.npz가 있으면 가장 무거운 포즈 추정을 건너뛴다.
   5. 분석       pipeline.run.run_one (CPU FP32)
   6. 점수       analysis.json으로 참고 점수와 장면별 감점 score.json (scoring.py, 임시 기준). 실패해도 리포트는 낸다
+  6b. 코치      score.json을 학교 LLM에 보내 요약·고칠 점 coach.json (coach.py). 숫자와 감점 문구만 보낸다.
+                LLM_API_KEY가 없으면 건너뛰고, 실패해도 리포트는 낸다
   7. 결과 영상  관절·기울기·턴을 원본 위에 그린 overlay.mp4 (pipeline.render, ffmpeg). 실패해도 리포트는 낸다
-  8. 올리기     results/<작업 ID>/ 에 analysis.json·score.json·그림, videos/<작업 ID>.overlay.mp4 에 결과 영상,
+  8. 올리기     results/<작업 ID>/ 에 analysis.json·score.json·coach.json·그림, videos/<작업 ID>.overlay.mp4 에 결과 영상,
                 artifacts/<SHA-256>/<파이프라인 버전>/ 에 pose.npz·roll.npz.
                 결과 영상은 사람이 보여서 원본과 같은 videos/ 아래에 둔다. 저장소가 30일 뒤 함께 지운다
   9. 기록       done 또는 failed와 단계별 시간(stage_seconds)
@@ -39,6 +41,7 @@ from botocore.config import Config
 from prometheus_client import Counter, Gauge, Histogram, start_http_server
 from psycopg.types.json import Jsonb
 
+import coach
 import pipeline.run as P
 import scoring
 
@@ -57,10 +60,13 @@ STAGE = Histogram('worker_stage_seconds', '단계별 처리 시간(초)', ['stag
                   buckets=(1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800))
 REUSE = Counter('worker_artifact_lookups_total', '중간 산출물(pose·roll) 재사용 조회', ['hit'])
 BUSY = Gauge('worker_busy', '작업을 처리 중이면 1')
-# 빠져도 리포트는 내는 부분(overlay: 결과 영상, score: 참고 점수)을 만들지 못한 작업 수
-PART_FAIL = Counter('worker_part_failures_total', '결과 영상·점수를 만들지 못한 작업 수(리포트는 그대로 낸다)', ['part'])
-for _part in ('overlay', 'score'):
+# 빠져도 리포트는 내는 부분(overlay: 결과 영상, score: 참고 점수, coach: 코치 한마디)을 만들지 못한 작업 수
+PART_FAIL = Counter('worker_part_failures_total', '결과 영상·점수·코치를 만들지 못한 작업 수(리포트는 그대로 낸다)', ['part'])
+for _part in ('overlay', 'score', 'coach'):
     PART_FAIL.labels(part=_part)  # 0도 보이게 미리 만든다
+# 코치 LLM 토큰(학교 크레딧 원가 계산용). kind: input·output
+LLM_TOKENS = Counter('worker_llm_tokens_total', '코치 LLM 토큰 수', ['kind'])
+COACH = coach.from_env()  # (send, model) 또는 None(LLM_API_KEY 없음: 코치 끔)
 
 _stop = False
 _timings: dict[str, float] = {}
@@ -188,6 +194,32 @@ def make_score(out: Path) -> Path | None:
         return None
 
 
+def make_coach(out: Path) -> Path | None:
+    """score.json으로 코치 한마디(coach.json)를 만든다. 키가 없거나 실패하면 None을 돌려주고 리포트만 낸다."""
+    if COACH is None or not (out / 'score.json').exists():
+        return None
+    send, model = COACH
+    t0 = time.perf_counter()
+    try:
+        s = json.loads((out / 'score.json').read_text())
+        a = json.loads((out / 'analysis.json').read_text())
+        c = coach.coach(s, a, send, model)
+        p = out / 'coach.json'
+        p.write_text(json.dumps(c, ensure_ascii=False))
+        for kind in ('input', 'output'):
+            n = c['usage'].get(f'{kind}_tokens')
+            if isinstance(n, int):
+                LLM_TOKENS.labels(kind=kind).inc(n)
+        log.info('코치 한마디 %s, 고칠 점 %d개, 토큰 %s', c['model'], len(c['focus']), c['usage'])
+        return p
+    except Exception as e:  # 네트워크·형식 오류. 키나 응답 본문이 로그에 남지 않게 예외 이름과 짧은 내용만 쓴다
+        log.warning('코치 한마디를 만들지 못했다(리포트는 낸다): %s: %s', type(e).__name__, str(e)[:200])
+        PART_FAIL.labels(part='coach').inc()
+        return None
+    finally:
+        _timings['coach'] = time.perf_counter() - t0
+
+
 def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> None:
     with tempfile.TemporaryDirectory(prefix='job-') as tmp:
         work = Path(tmp)
@@ -223,11 +255,12 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
                                             '올려 주세요.') from e
             raise
         make_score(out)
+        make_coach(out)
         overlay = make_overlay(video, out)
 
         t0 = time.perf_counter()
         prefix = f'results/{job_id}/'
-        for name in ('analysis.json', 'score.json', *(f'{n}.png' for n in FIGURES)):
+        for name in ('analysis.json', 'score.json', 'coach.json', *(f'{n}.png' for n in FIGURES)):
             p = out / name
             if p.exists():
                 ctype = 'application/json' if name.endswith('.json') else 'image/png'
@@ -272,7 +305,8 @@ def main() -> None:
     bucket = os.environ['S3_BUCKET']
     s3 = s3_client()
     with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as db:
-        log.info('시작 worker_id=%s pipeline=%s', WORKER_ID, PIPELINE_VERSION)
+        log.info('시작 worker_id=%s pipeline=%s coach=%s', WORKER_ID, PIPELINE_VERSION,
+                 COACH[1] if COACH else '꺼짐(LLM_API_KEY 없음)')
         while not _stop:
             job = claim(db)
             if job is None:

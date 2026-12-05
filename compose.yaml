@@ -85,6 +85,10 @@ services:
       S3_BUCKET: ski
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
+      # 코치 한마디(coach.py). 키가 비어 있으면 코치만 꺼지고 나머지는 그대로 돈다
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://dku-chat.kloud.zone/llm}
+      LLM_MODEL: ${LLM_MODEL:-local/qwen3.8-27b}
     ports:
       - 127.0.0.1:9100:9100
     # 운영 워커(Medium VM 2 vCPU)에 맞춘다. 시연 때 더 빨리 보려면 WORKER_CPUS=4 (기준선은 2로 잰다)
