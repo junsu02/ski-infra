@@ -52,10 +52,11 @@ def main() -> None:
     )
     with psycopg.connect(os.environ['DATABASE_URL']) as db:
         rows = db.execute(
-            "SELECT id, video_sha256, size_bytes, (stage_seconds->>'pose')::float FROM jobs "
-            "WHERE status = 'done' AND stage_seconds ? 'pose' ORDER BY finished_at").fetchall()
-    for job, sha, size, pose_s in rows:
-        obj = s3.get_object(Bucket=os.environ['S3_BUCKET'], Key=f'artifacts/{sha}/pose.npz')
+            "SELECT j.id, j.size_bytes, (j.stage_seconds->>'pose')::float, a.pose_key FROM jobs j "
+            "JOIN artifacts a ON a.video_sha256 = j.video_sha256 AND a.pipeline_version = j.pipeline_version "
+            "WHERE j.status = 'done' AND j.stage_seconds ? 'pose' ORDER BY j.finished_at").fetchall()
+    for job, size, pose_s, pose_key in rows:
+        obj = s3.get_object(Bucket=os.environ['S3_BUCKET'], Key=pose_key)
         d = np.load(io.BytesIO(obj['Body'].read()))
         src, found, fps = d['SRC'], np.isfinite(d['BOX'][:, 0]), float(d['fps'])
         tiny, tile = replay(src, found, fps)

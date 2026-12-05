@@ -6,7 +6,7 @@
   3. 재사용     같은 영상의 pose.npz·roll.npz가 artifacts에 있으면 내려받는다.
                 run_one은 pose.npz가 있으면 가장 무거운 포즈 추정을 건너뛴다.
   4. 분석       pipeline.run.run_one (CPU FP32)
-  5. 올리기     results/<작업 ID>/ 에 analysis.json·그림, artifacts/<SHA-256>/ 에 pose.npz·roll.npz
+  5. 올리기     results/<작업 ID>/ 에 analysis.json·그림, artifacts/<SHA-256>/<파이프라인 버전>/ 에 pose.npz·roll.npz
   6. 기록       done 또는 failed와 단계별 시간(stage_seconds)
 
 v1에는 리스가 없다. 작업을 잡은 워커가 죽으면 그 작업은 running으로 남는다(시나리오 S1에서 고친다).
@@ -139,9 +139,9 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
             if p.exists():
                 ctype = 'application/json' if name.endswith('.json') else 'image/png'
                 s3.upload_file(str(p), bucket, prefix + name, ExtraArgs={'ContentType': ctype})
-        if not hit:
-            pose_key = f'artifacts/{sha}/pose.npz'
-            roll_key = f'artifacts/{sha}/roll.npz' if (out / 'roll.npz').exists() else None
+        if not hit:  # 버전마다 따로 둔다. 같은 키에 쓰면 다른 버전의 artifacts 행이 바뀐 파일을 가리킨다
+            pose_key = f'artifacts/{sha}/{PIPELINE_VERSION}/pose.npz'
+            roll_key = f'artifacts/{sha}/{PIPELINE_VERSION}/roll.npz' if (out / 'roll.npz').exists() else None
             s3.upload_file(str(out / 'pose.npz'), bucket, pose_key)
             if roll_key:
                 s3.upload_file(str(out / 'roll.npz'), bucket, roll_key)
