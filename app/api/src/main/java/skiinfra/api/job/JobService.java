@@ -79,7 +79,8 @@ public class JobService {
 			String overlay = overlayKey(job.videoKey());
 			String video = storage.size(overlay).isPresent() ? storage.presignDownload(overlay) : null;
 			String score = storage.readText(job.resultPrefix() + "score.json").orElse(null);
-			report = new Report(analysis, figures, video, score);
+			String coach = storage.readText(job.resultPrefix() + "coach.json").orElse(null);
+			report = new Report(analysis, figures, video, score, coach);
 		}
 		return JobResponse.of(job, report);
 	}

@@ -39,9 +39,10 @@ public final class JobDtos {
 	 * analysis와 score는 워커가 만든 analysis.json·score.json(참고 점수와 장면별 감점, 임시 기준)을 그대로 싣는다. 점수가
 	 * 생기기 전의 작업이나 점수를 만들지 못한 작업은 score가 null이다. 그림과 video(관절·기울기를 그린 결과 영상)는 만료
 	 * URL이다. 결과 영상은 사람이 보여서 원본처럼 30일 뒤 지워진다. 만들지 못했거나 지워졌으면 video는 null이다.
+	 * coach는 워커가 학교 LLM으로 만든 coach.json(요약·고칠 점)이다. 코치가 꺼졌거나 만들지 못했으면 null이다.
 	 */
 	public record Report(@JsonRawValue String analysis, Map<String, String> figures, String video,
-			@JsonRawValue String score) {
+			@JsonRawValue String score, @JsonRawValue String coach) {
 	}
 
 }

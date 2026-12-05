@@ -85,6 +85,8 @@ class JobFlowTest {
 		given(storage.readText("results/" + job.id() + "/analysis.json")).willReturn(Optional.of("{\"turns\": [1, 2]}"));
 		given(storage.readText("results/" + job.id() + "/score.json"))
 			.willReturn(Optional.of("{\"total\": 86, \"deductions\": [{\"t0\": 3.58, \"points\": 6}]}"));
+		given(storage.readText("results/" + job.id() + "/coach.json"))
+			.willReturn(Optional.of("{\"summary\": \"리듬은 일정했어요.\", \"focus\": [{\"index\": 0, \"t0\": 3.58}]}"));
 		given(storage.presignDownload(anyString())).willReturn("http://localhost:8333/fig.png");
 		// 결과 영상은 원본 옆(videos/, 30일 보존)에 있다
 		String overlay = "videos/" + job.id() + ".overlay.mp4";
@@ -98,7 +100,9 @@ class JobFlowTest {
 			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"))
 			.andExpect(jsonPath("$.report.video").value("http://localhost:8333/overlay.mp4"))
 			.andExpect(jsonPath("$.report.score.total").value(86))
-			.andExpect(jsonPath("$.report.score.deductions[0].t0").value(3.58));
+			.andExpect(jsonPath("$.report.score.deductions[0].t0").value(3.58))
+			.andExpect(jsonPath("$.report.coach.summary").value("리듬은 일정했어요."))
+			.andExpect(jsonPath("$.report.coach.focus[0].t0").value(3.58));
 	}
 
 	@Test
@@ -113,7 +117,8 @@ class JobFlowTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"))
 			.andExpect(jsonPath("$.report.video").doesNotExist())
-			.andExpect(jsonPath("$.report.score").doesNotExist());
+			.andExpect(jsonPath("$.report.score").doesNotExist())
+			.andExpect(jsonPath("$.report.coach").doesNotExist());
 	}
 
 	@Test
