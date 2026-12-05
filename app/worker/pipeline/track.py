@@ -4,6 +4,8 @@
   놓치면 화면을 겹치는 정사각형 3조각으로 나눠 m 모델로 다시 찾는다(작은 스키어 대응).
 - 고르기: 예측 위치와의 거리, 키 변화, 옷 색 히스토그램으로 다른 사람으로 넘어가는 것을 막는다.
 - 포즈: RTMPose-m Halpe26 = COCO 17점 + 머리·목·골반 + 발 6점.
+- 처음 NO_SKIER_S초 동안 스키어를 한 번도 못 찾으면 NoSkierError로 멈춘다. 놓친 동안은 비싼 3조각 재검색이
+  계속 돌아서, 사람이 없는 영상을 끝까지 돌리면 결과 없이 시간만 오래 걸린다.
 - 전부 rtmlib + ONNX Runtime(Apache-2.0). Ultralytics(AGPL-3.0) 코드는 쓰지 않는다.
 """
 from __future__ import annotations
@@ -23,6 +25,11 @@ MODELS = {
     'det_full': BodyWithFeet.MODE['balanced'],     # yolox-m 640
     'pose': BodyWithFeet.MODE['balanced'],         # rtmpose-m halpe26 256x192
 }
+NO_SKIER_S = 2.0  # 뒤에서 따라 찍은 영상은 처음부터 스키어가 보인다
+
+
+class NoSkierError(RuntimeError):
+    """영상 앞부분(또는 영상 전체)에서 스키어를 한 번도 찾지 못했다."""
 
 
 def _session(url: str, provider: str, threads: int = 4) -> ort.InferenceSession:
@@ -173,11 +180,15 @@ def track(video: str, pose_provider: str = 'CoreMLExecutionProvider', log=None) 
     SRC = np.zeros(N, np.int8)  # 1=주변 확대 검출, 2=전체 화면 재검색
     box, vel, h_ref, hist_ref, miss = None, np.zeros(2), None, None, 0
     lost_after = int(round(1.0 * fps))  # 1초 넘게 놓치면 위치 예측 없이 다시 찾는다
+    give_up = int(round(NO_SKIER_S * fps))
     t0, i = time.time(), 0
     while True:
         ok, f = cap.read()
         if not ok:
             break
+        if h_ref is None and i >= give_up:  # h_ref는 처음 찾았을 때 생긴다
+            cap.release()
+            raise NoSkierError(f'처음 {NO_SKIER_S:g}초 동안 스키어를 찾지 못했다')
         got, pred_c = None, None
         if box is not None:
             pred_c = _centers(box) + vel * (miss + 1)
@@ -225,5 +236,7 @@ def track(video: str, pose_provider: str = 'CoreMLExecutionProvider', log=None) 
         if i % 120 == 0:
             log(f'  {i} 프레임 ({i / fps:.0f}초), 검출 {np.isfinite(BOX[:i, 0]).mean():.0%}, {time.time() - t0:.0f}초 경과')
     cap.release()
+    if h_ref is None:  # NO_SKIER_S보다 짧은 영상
+        raise NoSkierError('영상에서 스키어를 찾지 못했다')
     return dict(K=K[:i], BOX=BOX[:i], DBOX=DBOX[:i], DCONF=DCONF[:i], SRC=SRC[:i], fps=fps, W=W, H=H,
                 names=np.array(NAMES), pose_provider=pose.provider, seconds=time.time() - t0)

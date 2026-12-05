@@ -34,7 +34,8 @@ import pipeline.run as P
 
 log = logging.getLogger('worker')
 
-PIPELINE_VERSION = os.environ.get('PIPELINE_VERSION', 'ski-ai-97d7bd7')
+# 원본 커밋 + 과제용 변경 차수. 파이프라인 코드를 바꾸면 올린다(pipeline/SOURCE.md). 중간 산출물 재사용 키에 들어간다
+PIPELINE_VERSION = os.environ.get('PIPELINE_VERSION', 'ski-ai-97d7bd7.infra1')
 WORKER_ID = os.environ.get('WORKER_ID') or socket.gethostname()
 POLL_SECONDS = float(os.environ.get('POLL_SECONDS', '2'))
 FIGURES = ('inclination', 'form', 'tiles', 'roll', 'roll_check')
