@@ -516,6 +516,7 @@ function report(job, refresh) {
       s ? scoreBox(s, rules) : null,
       h('div', { class: 'actions' }, copyLink(), h('a', { class: 'button ghost', href: '#/' }, '다른 영상 올리기'))),
     resultVideo(job, m, refresh, s),
+    coachCard(job.report?.coach, s), // 영상과 감점 막대가 첫 화면에 오도록 영상 아래에 둔다
     rules,
     quality(a.quality ?? {}),
     h('section', { class: 'stats' },
@@ -759,6 +760,52 @@ function track(rows, video, m, seek) {
   video.addEventListener('loadedmetadata', () => { place(); tick(); });
   place();
   return h('div', { class: 'track' }, h('div', { class: 'track-rail' }, marks.map((x) => x.b), head), now);
+}
+
+// ---------- 코치 한마디(coach.json, 워커 coach.py) ----------
+
+// 학교 LLM이 점수·감점을 사람 말로 풀어 쓴 것. 시각·감점은 워커가 감점 목록에서 옮겨 둔 값이라 믿고 쓴다.
+// 코치가 꺼졌거나 만들지 못한 작업에는 없다(칸을 빼고 보여 준다)
+function coachCard(c, s) {
+  if (!c?.summary) return null;
+  const seek = (f) => {
+    const video = document.querySelector('.player video');
+    if (!video || f.t0 == null) return;
+    const go = () => {
+      video.currentTime = Math.max(0, f.t0 - LEAD_S);
+      video.play().catch(() => {});
+    };
+    if (video.readyState >= 1) go();
+    else video.addEventListener('loadedmetadata', go, { once: true });
+    video.scrollIntoView({ behavior: smooth(), block: 'center' });
+  };
+  const focus = (c.focus ?? []).map((f, i) => {
+    const at = f.t0 != null ? `${num(f.t0)}초 장면 보기` : null;
+    let btn = null;
+    if (at) {
+      btn = h('button', { type: 'button', class: 'link' }, at);
+      btn.addEventListener('click', () => seek(f));
+    }
+    return h('li', {},
+      h('p', { class: 'coach-focus-title' },
+        h('span', { class: 'coach-num' }, String(i + 1)),
+        h('strong', {}, f.title),
+        f.points ? h('span', { class: 'pts' }, `−${f.points}`) : null,
+        f.category ? h('span', { class: 'cat' }, CATEGORY[f.category] ?? '') : null),
+      f.why ? h('p', {}, f.why) : null,
+      f.drill ? h('p', { class: 'coach-drill' }, h('span', { class: 'soft' }, '연습'), f.drill) : null,
+      btn);
+  });
+  return h('section', { class: 'card coach' },
+    h('div', { class: 'coach-head' },
+      h('h2', {}, '코치 한마디'),
+      h('span', { class: 'soft' }, 'AI가 쓴 글')),
+    h('p', { class: 'coach-summary' }, c.summary),
+    c.strength ? h('p', { class: 'coach-strength' }, h('span', { class: 'soft' }, '잘한 점'), c.strength) : null,
+    focus.length ? [h('h3', {}, '다음에 고쳐 볼 것'), h('ol', { class: 'coach-focus' }, focus)] : null,
+    h('p', { class: 'muted small' },
+      `점수와 감점은 정해진 규칙으로 쟀고, 이 글은 그 결과를 AI(${c.model ?? '학교 LLM'})가 풀어 쓴 거예요. `
+      + (s ? '숫자가 다르면 위의 장면별 감점이 맞아요.' : '참고만 해 주세요.')));
 }
 
 // 점수는 이렇게 매겼어요: 영역별 배점·감점·본 범위와 규칙 표(scoring.py 상수로 만든 것)

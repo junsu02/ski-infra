@@ -1115,3 +1115,46 @@ button.penalty-time:hover { background: var(--accent-soft); }
   .recent a { grid-template-columns: 1fr auto; }
   .recent a .muted { display: none; }
 }
+
+/* ---------- 코치 한마디(coach.json) ---------- */
+.coach { border-left: 4px solid var(--accent-2); }
+.coach-head { display: flex; align-items: baseline; gap: 8px; }
+.coach-head h2 { margin: 0; }
+.coach .soft {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.coach-summary { font-size: 15.5px; line-height: 1.65; margin-top: 10px; }
+.coach-strength { margin-top: 8px; }
+.coach-strength .soft { background: var(--ok-soft); color: var(--ok); }
+.coach h3 { margin: 16px 0 8px; font-size: 14.5px; }
+.coach-focus { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.coach-focus li {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--card));
+}
+.coach-focus p { margin: 0 0 4px; line-height: 1.55; }
+.coach-focus-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.coach-focus-title .pts { font-weight: 800; color: var(--fail); font-variant-numeric: tabular-nums; }
+.coach-focus-title .cat { font-size: 12.5px; color: var(--muted); }
+.coach-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.coach-drill .soft { background: var(--warn-soft); color: var(--warn); }
+.coach > .small { margin-top: 12px; }
