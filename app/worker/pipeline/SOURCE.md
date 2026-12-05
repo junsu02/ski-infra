@@ -29,4 +29,5 @@
 - `opencv-python` 대신 같은 버전의 `opencv-python-headless`를 쓴다. 서버 컨테이너에는 화면이 없어 GUI 라이브러리가 필요 없다. rtmlib은 GUI용 OpenCV를 의존성으로 걸어 둬서 `--no-deps`로 따로 설치한다(`../requirements-nodeps.txt`).
 - 워커(`../worker.py`)가 `run_one`을 CPU(FP32)로 부른다. 단계별 시간을 재려고 `track`·`estimate`·`analyze`·그림 함수를 감싸지만 파이프라인 파일은 그대로다.
 - 결과 영상(`render.py`, `overlay.mp4`)은 워커가 `run_one`(`render=False`) 뒤에 `render.render`를 따로 부른다. `run_one` 안에서 그리면 결과 영상 실패가 작업 실패가 되므로, 밖에서 불러 실패해도 리포트는 낸다(`worker_part_failures_total{part="overlay"}`로 센다). 파이프라인 코드는 그대로라 버전(`infra1`)은 올리지 않았다.
+- 참고 점수(`score.json`)는 파이프라인 밖의 `app/worker/scoring.py`가 `analysis.json`만 읽어 만든다. 원본에는 채점 코드가 없어서 새로 썼다. `analysis.json` 형식은 바꾸지 않아서 원본과 합칠 때 이 파일만 옮기면 된다. 기준값은 임시이고 기준 버전(`rules-1`)은 파이프라인 버전과 따로 올린다.
 - 결과 영상 인코딩에 ffmpeg가 필요해 워커 이미지에 Debian `ffmpeg`를 넣었다. 이미지가 1.34GB → 1.93GB로 커졌고, 대부분은 ffmpeg가 끌고 오는 그래픽·음성 라이브러리다(LLVM 118MB, Mesa 33MB, flite 27MB 등). libx264와 mp4 쓰기만 넣은 작은 ffmpeg를 따로 빌드하면 줄일 수 있다(남은 일). 새 노드가 이미지를 처음 받는 시간에 영향이 있다.

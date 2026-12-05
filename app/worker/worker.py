@@ -7,11 +7,12 @@
   4. 재사용     같은 영상의 pose.npz·roll.npz가 artifacts에 있으면 내려받는다.
                 run_one은 pose.npz가 있으면 가장 무거운 포즈 추정을 건너뛴다.
   5. 분석       pipeline.run.run_one (CPU FP32)
-  6. 결과 영상  관절·기울기·턴을 원본 위에 그린 overlay.mp4 (pipeline.render, ffmpeg). 실패해도 리포트는 낸다
-  7. 올리기     results/<작업 ID>/ 에 analysis.json·그림, videos/<작업 ID>.overlay.mp4 에 결과 영상,
+  6. 점수       analysis.json으로 참고 점수와 장면별 감점 score.json (scoring.py, 임시 기준). 실패해도 리포트는 낸다
+  7. 결과 영상  관절·기울기·턴을 원본 위에 그린 overlay.mp4 (pipeline.render, ffmpeg). 실패해도 리포트는 낸다
+  8. 올리기     results/<작업 ID>/ 에 analysis.json·score.json·그림, videos/<작업 ID>.overlay.mp4 에 결과 영상,
                 artifacts/<SHA-256>/<파이프라인 버전>/ 에 pose.npz·roll.npz.
                 결과 영상은 사람이 보여서 원본과 같은 videos/ 아래에 둔다. 저장소가 30일 뒤 함께 지운다
-  8. 기록       done 또는 failed와 단계별 시간(stage_seconds)
+  9. 기록       done 또는 failed와 단계별 시간(stage_seconds)
 
 실패 문구(jobs.error)는 화면에 그대로 보인다. 사용자가 영상을 바꿔서 고칠 수 있는 실패(UserError)는 고치는 방법을,
 그 밖의 오류는 예외 이름과 내용을 적는다. 지표 worker_jobs_total의 reason 라벨로 둘을 나눠 센다.
@@ -39,6 +40,7 @@ from prometheus_client import Counter, Gauge, Histogram, start_http_server
 from psycopg.types.json import Jsonb
 
 import pipeline.run as P
+import scoring
 
 log = logging.getLogger('worker')
 
@@ -55,9 +57,10 @@ STAGE = Histogram('worker_stage_seconds', '단계별 처리 시간(초)', ['stag
                   buckets=(1, 2, 5, 10, 20, 30, 60, 120, 300, 600, 1200, 1800))
 REUSE = Counter('worker_artifact_lookups_total', '중간 산출물(pose·roll) 재사용 조회', ['hit'])
 BUSY = Gauge('worker_busy', '작업을 처리 중이면 1')
-# 빠져도 리포트는 내는 부분(overlay: 결과 영상)을 만들지 못한 작업 수
-PART_FAIL = Counter('worker_part_failures_total', '결과 영상을 만들지 못한 작업 수(리포트는 그대로 낸다)', ['part'])
-PART_FAIL.labels(part='overlay')  # 0도 보이게 미리 만든다
+# 빠져도 리포트는 내는 부분(overlay: 결과 영상, score: 참고 점수)을 만들지 못한 작업 수
+PART_FAIL = Counter('worker_part_failures_total', '결과 영상·점수를 만들지 못한 작업 수(리포트는 그대로 낸다)', ['part'])
+for _part in ('overlay', 'score'):
+    PART_FAIL.labels(part=_part)  # 0도 보이게 미리 만든다
 
 _stop = False
 _timings: dict[str, float] = {}
@@ -171,6 +174,20 @@ def make_overlay(video: Path, out: Path) -> Path | None:
         _timings['render'] = time.perf_counter() - t0
 
 
+def make_score(out: Path) -> Path | None:
+    """analysis.json으로 참고 점수와 장면별 감점(score.json)을 만든다. 실패하면 None을 돌려주고 리포트만 낸다."""
+    try:
+        s = scoring.score(json.loads((out / 'analysis.json').read_text()))
+        p = out / 'score.json'
+        p.write_text(json.dumps(s, ensure_ascii=False))
+        log.info('참고 점수 %s점, 감점 %d곳 (%s)', s['total'], len(s['deductions']), s['version'])
+        return p
+    except Exception:
+        log.exception('점수를 만들지 못했다(리포트는 낸다)')
+        PART_FAIL.labels(part='score').inc()
+        return None
+
+
 def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> None:
     with tempfile.TemporaryDirectory(prefix='job-') as tmp:
         work = Path(tmp)
@@ -205,11 +222,12 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
                 raise UserError('no_turns', '영상에서 턴을 찾지 못했어요. 턴이 4개 이상 들어가게 찍은 영상을 '
                                             '올려 주세요.') from e
             raise
+        make_score(out)
         overlay = make_overlay(video, out)
 
         t0 = time.perf_counter()
         prefix = f'results/{job_id}/'
-        for name in ('analysis.json', *(f'{n}.png' for n in FIGURES)):
+        for name in ('analysis.json', 'score.json', *(f'{n}.png' for n in FIGURES)):
             p = out / name
             if p.exists():
                 ctype = 'application/json' if name.endswith('.json') else 'image/png'

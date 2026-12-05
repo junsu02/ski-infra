@@ -68,7 +68,7 @@ public class JobService {
 		return authorized(id, token);
 	}
 
-	/** 상태와, 끝났으면 리포트(분석 JSON, 그림·결과 영상 URL). */
+	/** 상태와, 끝났으면 리포트(분석·점수 JSON, 그림·결과 영상 URL). */
 	JobResponse view(UUID id, String token) {
 		Job job = authorized(id, token);
 		Report report = null;
@@ -78,7 +78,8 @@ public class JobService {
 			FIGURES.forEach(f -> figures.put(f, storage.presignDownload(job.resultPrefix() + f + ".png")));
 			String overlay = overlayKey(job.videoKey());
 			String video = storage.size(overlay).isPresent() ? storage.presignDownload(overlay) : null;
-			report = new Report(analysis, figures, video);
+			String score = storage.readText(job.resultPrefix() + "score.json").orElse(null);
+			report = new Report(analysis, figures, video, score);
 		}
 		return JobResponse.of(job, report);
 	}

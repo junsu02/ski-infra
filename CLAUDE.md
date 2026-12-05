@@ -24,7 +24,7 @@
 
 - Terraform: `terraform fmt -check -recursive`, `terraform validate`, `tflint`, `checkov -d terraform`이 통과해야 한다. 조치하지 않은 항목은 사유를 `docs/REPORT.md` 4.3절에 남긴다.
 - 정책: `terraform show -json` 결과에 `conftest test`가 통과해야 한다.
-- 앱: 테스트가 통과해야 한다(`cd app/api && ./gradlew test`, Docker 필요). 배포용 컨테이너 이미지는 `linux/amd64`로 빌드한다(개발 PC가 Apple Silicon이다). compose를 다시 올릴 때마다 도는 단계(초기화 등)는 두 번 돌려 봐서 멱등인지 확인한다.
+- 앱: 테스트가 통과해야 한다(`cd app/api && ./gradlew test`, Docker 필요. 점수 규칙은 `python3 -m unittest discover -s app/worker/tests`). 배포용 컨테이너 이미지는 `linux/amd64`로 빌드한다(개발 PC가 Apple Silicon이다). compose를 다시 올릴 때마다 도는 단계(초기화 등)는 두 번 돌려 봐서 멱등인지 확인한다.
 - 커밋 전: `gitleaks git --pre-commit --staged`(스테이징된 변경)와 커밋 뒤 `gitleaks git`(이력) 결과가 0건이어야 한다. 작업 폴더 전체(`gitleaks dir`)는 git이 무시하는 로컬 `.env`까지 잡으므로 기준으로 쓰지 않는다.
 
 ## 기록 규칙

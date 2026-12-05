@@ -1,5 +1,5 @@
 #!/bin/sh
-# 업로드 → 접수 → 분석 → 리포트·결과 영상을 한 번 돌리고 걸린 시간을 찍는다.
+# 업로드 → 접수 → 분석 → 리포트·결과 영상·참고 점수를 한 번 돌리고 걸린 시간을 찍는다.
 #   scripts/e2e.sh <영상.mp4> [API 주소, 기본 http://localhost:8080]
 #   RECORD=tests/baseline/<파일>.jsonl NOTE="측정 조건" scripts/e2e.sh <영상.mp4>   # 결과를 JSON 한 줄로 쌓는다
 # 영상은 저장소 밖에 둔다(CLAUDE.md 규칙 4). 조회 토큰과 영상 파일 이름은 기록하지 않는다.
@@ -52,6 +52,12 @@ if d.get("error"):
 a = (d.get("report") or {}).get("analysis") or {}
 if a:
     print("턴 정점:", len(a.get("turns", [])), "개, 촬영 품질:", a.get("quality", {}).get("verdict"))
+sc = (d.get("report") or {}).get("score") or {}
+if sc:  # 이 코드는 셸의 작은따옴표 안에 있어서 작은따옴표를 쓰지 않는다
+    parts = ["%s초 %s -%s" % (x.get("t0"), x.get("title"), x.get("points")) for x in sc.get("deductions", [])]
+    print("참고 점수:", sc.get("total"), "점(" + str(sc.get("version")) + "), 장면별 감점:", ", ".join(parts) or "없음")
+elif d.get("status") == "done":
+    print("참고 점수: 없음")
 if os.environ.get("RECORD"):
     e = os.environ
     row = {
@@ -61,6 +67,8 @@ if os.environ.get("RECORD"):
         "status": d["status"], "upload_s": int(e["UPLOAD_S"]), "submit_to_done_s": int(e["DONE_S"]),
         "stage_s": d.get("stageSeconds"), "error": d.get("error"),
         "overlay_bytes": int(e["OVERLAY_BYTES"]) if e.get("OVERLAY_BYTES") else None,
+        "score_total": sc.get("total"), "score_version": sc.get("version"),
+        "score_deductions": len(sc.get("deductions", [])) if sc else None,
     }
     with open(e["RECORD"], "a") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")

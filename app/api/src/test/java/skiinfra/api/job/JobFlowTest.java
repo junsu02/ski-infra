@@ -83,6 +83,8 @@ class JobFlowTest {
 		Created job = createUpload(1000);
 		markDone(job);
 		given(storage.readText("results/" + job.id() + "/analysis.json")).willReturn(Optional.of("{\"turns\": [1, 2]}"));
+		given(storage.readText("results/" + job.id() + "/score.json"))
+			.willReturn(Optional.of("{\"total\": 86, \"deductions\": [{\"t0\": 3.58, \"points\": 6}]}"));
 		given(storage.presignDownload(anyString())).willReturn("http://localhost:8333/fig.png");
 		// 결과 영상은 원본 옆(videos/, 30일 보존)에 있다
 		String overlay = "videos/" + job.id() + ".overlay.mp4";
@@ -94,12 +96,15 @@ class JobFlowTest {
 			.andExpect(jsonPath("$.stageSeconds.pose").value(12.5))
 			.andExpect(jsonPath("$.report.analysis.turns.length()").value(2))
 			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"))
-			.andExpect(jsonPath("$.report.video").value("http://localhost:8333/overlay.mp4"));
+			.andExpect(jsonPath("$.report.video").value("http://localhost:8333/overlay.mp4"))
+			.andExpect(jsonPath("$.report.score.total").value(86))
+			.andExpect(jsonPath("$.report.score.deductions[0].t0").value(3.58));
 	}
 
 	@Test
-	void doneJobWithoutOverlay() throws Exception {
-		// 결과 영상을 만들지 못했거나 30일이 지나 지워졌으면 URL을 주지 않는다(화면은 리포트만 보여 준다)
+	void doneJobWithoutOverlayOrScore() throws Exception {
+		// 결과 영상을 만들지 못했거나 30일이 지나 지워졌으면 URL을 주지 않는다(화면은 리포트만 보여 준다).
+		// 점수가 생기기 전의 작업에는 score.json이 없다(화면은 점수 칸을 빼고 보여 준다)
 		Created job = createUpload(1000);
 		markDone(job);
 		given(storage.presignDownload(anyString())).willReturn("http://localhost:8333/fig.png");
@@ -107,7 +112,8 @@ class JobFlowTest {
 		mvc.perform(get("/api/jobs/{id}", job.id()).param("token", job.token()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.report.figures.inclination").value("http://localhost:8333/fig.png"))
-			.andExpect(jsonPath("$.report.video").doesNotExist());
+			.andExpect(jsonPath("$.report.video").doesNotExist())
+			.andExpect(jsonPath("$.report.score").doesNotExist());
 	}
 
 	@Test
