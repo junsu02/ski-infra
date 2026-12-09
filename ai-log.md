@@ -30,6 +30,8 @@
 | 2026-12-05 | 코치 한마디(학교 SOLID LLM `local/qwen3.8-27b`가 점수·감점을 풀어 쓰기, `coach.py`) 검토와 실제 클립 확인 | 단위 테스트 25개(네트워크 없이), 실제 10초 클립으로 접수 → 완료(코치 2.77초, 토큰 입력 851·출력 261, 다시 묻기 0번, 코치 실패 지표 0), 코치 글을 `score.json`의 영역별 감점과 한 줄씩 대조, 고친 뒤 같은 점수로 3번 다시 보냄(2.2~2.4초), 합성 코치 글을 넣은 확인용 작업으로 칸 위치·휴대폰 폭·장면 보기 확인 | 동작. 코치 칸을 결과 영상 아래로 옮김. 연습 방법 문장은 강사 확인 전(남은 일). 틀린 사례 15 |
 | 2026-12-09 | C4 구성도 세 장(맥락·컨테이너·배포)을 Python diagrams로 | 렌더링한 PNG를 직접 열어 글자 넘침·겹침 확인, 그림 속 노드·파드 개수를 SPEC과 하나씩 대조 | `docs/architecture/` |
 | 2026-12-09 | Terraform 기본 구성(격리 네트워크·가상 라우터 방화벽·LB·포트포워딩·k3s 노드 VM) | W1·W9·W11 실습 자료에서 오퍼링 이름·VPN 대역·MTU·egress 기본 정책을 찾아 대조, provider 0.5.0 스키마를 `terraform providers schema -json`으로 뽑아 인자 이름 확인, cloud-init을 더미 값으로 렌더링해 YAML 파싱, fmt·validate·tflint·trivy·checkov, 정책 단위 시험 8개 | `terraform/`. plan·apply는 키·VPN이 필요해 아직 안 함. 범용 분석기에 CloudStack 규칙이 없다는 것도 확인(checkov 대상 0개) |
+| 2026-12-09 | 첫 apply(사람이 실행)와 실패 수정 | plan·apply 출력과 다시 뜬 plan의 state, 고친 뒤 fmt·validate·tflint·trivy·checkov·정책 단위 시험, cloud-init을 가짜 값으로 렌더링해 YAML 파싱 | 로드밸런서는 Source NAT IP에 걸림. 방화벽 순서·루트 디스크를 고침 (틀린 사례 18·19). destroy 후 다시 만든 apply는 에러 없음 |
+| 2026-12-09 | 첫 apply 뒤 SSH·kubectl·443이 모두 시간 초과인 원인 찾기 | VPN 주소·경로(`ifconfig`·`route get`), 포트별 `nc`, 콘솔의 방화벽·포트포워딩·LB·VM 상태, 핫스팟으로 바꿔 재시도, W1 실습 26쪽의 임시 진단(출발 대역 넓히기) 후 VM에서 `$SSH_CONNECTION` 확인 | 학교 VPN이 출발지를 VPN 서버 내부 주소 하나로 바꿔 보냄. 실습 자료의 10.8.0.0/24와 다름 → `admin_cidrs`를 필수 변수로. 이후 2201·6443·443 연결, 노드 5대 Ready |
 
 ## AI가 틀린 사례
 
@@ -151,3 +153,17 @@
 - 틀린 내용: "나가는 길은 GHCR·학교 LLM 같은 허용 목록으로만 연다"고 했다. 이 과제가 쓰는 CloudStack provider 0.5.0의 egress 규칙(`cloudstack_egress_firewall`)은 출발지 대역(`cidr_list`)만 받고 목적지 대역 인자가 없다. 가상 라우터 단계에서는 목적지를 좁힐 수 없다. provider가 무엇을 지원하는지 확인하지 않고 일반적인 클라우드 보안 그룹을 떠올려 썼다.
 - 알아챈 방법: Terraform을 쓰기 전에 `terraform providers schema -json`으로 쓸 자원의 인자를 뽑아 봤다.
 - 고친 방법: 가상 라우터에서는 포트(TCP 80·443, UDP 53·123)로만 좁히고, 목적지 제한은 파드 단위 NetworkPolicy로 옮겼다(SPEC 7장, `terraform/network.tf` 주석). 구성도의 "나가는 길 제한(NetworkPolicy)" 표기는 그대로 맞다.
+
+### 18. 방화벽 규칙을 VM과 동시에 만들어 첫 apply가 실패함 (2026-12-09)
+
+- 맡긴 일: Terraform 기본 구성(격리 네트워크·가상 라우터 규칙·k3s 노드).
+- 틀린 내용: 관리 방화벽(`cloudstack_firewall.admin`)과 나가는 길 규칙(`cloudstack_egress_firewall.egress`)이 네트워크만 기다리고 VM과 동시에 만들어지게 두었다. 첫 apply에서 나가는 길 규칙 2개가 모두, 관리 규칙 3개 중 1개가 `Failed to create firewall rule`(errorcode 530)로 실패했다. VM이 다 만들어진 뒤에 생긴 로드밸런서 규칙 2개와 포트포워딩은 성공했다. 원인(추정): 첫 VM을 만들 때 가상 라우터도 함께 뜨는데, 라우터가 뜨는 도중에 규칙을 넣으려다 실패했다. 또 나가는 길은 기본 차단이라 규칙이 VM 첫 부팅보다 늦으면 cloud-init이 k3s 설치 파일을 받지 못한다. 이 실행 순서를 생각하지 않았다. fmt·validate·tflint·정책 검사로는 잡히지 않는 문제다.
+- 알아챈 방법: 사람이 실행한 첫 `terraform apply` 출력.
+- 고친 방법: 다시 뜬 plan의 state에서 어떤 규칙이 빠졌는지 확인했다(나가는 길은 UDP 53·TCP 80만 들어가고 UDP 123·TCP 443이 빠짐, 관리 규칙은 SSH가 빠짐). 방화벽·나가는 길 규칙에 `depends_on = [cloudstack_instance.app]`을 걸어 가상 라우터가 뜬 뒤에 만들게 했다. 그동안 VM은 나가는 길이 막혀 있으므로 cloud-init이 k3s 설치 파일을 받을 때까지 10초 간격으로 최대 10분 되풀이하게 하고, 부팅 때 apt 갱신(`package_update`)은 뺐다. 고친 cloud-init은 가짜 값으로 렌더링해 YAML로 읽히는지 확인했다. destroy 후 다시 만든 apply는 에러 없이 끝났고, 앱 노드 1의 cloud-init이 오류 없이 `done`, 노드 5대가 모두 Ready가 됐다(2026-12-09).
+
+### 19. 루트 디스크 크기를 지정하면 그대로 만들어진다고 가정함 (2026-12-09)
+
+- 맡긴 일: Terraform 기본 구성.
+- 틀린 내용: 앱 노드 50GB, 워커 노드 30GB로 `root_disk_size`를 지정했다. Solid Cloud는 지정값을 무시하고 20GB로 만들었다. provider가 이 값을 다시 읽으면 20이라, 다음 plan마다 "20 → 50, 교체"가 떠서 VM 5대를 모두 다시 만들려 했다. 실습에서 디스크 크기를 바꿔 본 적이 없는데 확인 없이 넣었다. README에는 '디스크 한도'만 확인할 것으로 적었다.
+- 알아챈 방법: 첫 apply 뒤 사람이 다시 뜬 plan에서 `root_disk_size = 20 -> 50 # forces replacement`.
+- 고친 방법: `root_disk_size`와 변수 두 개를 뺐다. 20GB에 DB·SeaweedFS·etcd·이미지가 함께 놓이는 한계와 운영 규모에서는 데이터 디스크가 필요하다는 점을 README·SPEC 8장에 적었다.

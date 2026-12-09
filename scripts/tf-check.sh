@@ -8,8 +8,9 @@ cd "$(dirname "$0")/../terraform"
 
 step() { printf '\n== %s\n' "$*"; }
 
-step "terraform fmt"
-terraform fmt -check -recursive -diff
+step "terraform fmt (걸린 파일 이름만 보인다. 고칠 때는 terraform fmt -recursive)"
+# -diff는 쓰지 않는다: terraform.tfvars도 검사 대상이라 그 내용이 화면에 찍힌다
+terraform fmt -check -recursive
 
 step "terraform validate"
 terraform init -backend=false -input=false >/dev/null

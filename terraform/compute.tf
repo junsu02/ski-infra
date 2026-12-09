@@ -44,6 +44,8 @@ resource "cloudstack_affinity_group" "worker" {
   type        = "host anti-affinity"
 }
 
+# 루트 디스크 크기는 지정하지 않는다. 50GB·30GB를 지정해도 Solid Cloud는 20GB로 만들었고(2026-12-09 첫 apply),
+# 다음 plan마다 '20 → 50, 교체'가 떠서 VM을 계속 다시 만들려 했다. 크기는 템플릿·오퍼링이 정한다.
 resource "cloudstack_instance" "app" {
   count = var.app_count
 
@@ -54,7 +56,6 @@ resource "cloudstack_instance" "app" {
   zone               = data.cloudstack_zone.main.name
   network_id         = cloudstack_network.main.id
   ip_address         = local.app_ips[count.index]
-  root_disk_size     = var.app_root_disk_gb
   affinity_group_ids = var.use_anti_affinity ? [cloudstack_affinity_group.app[0].id] : null
   expunge            = true # destroy 때 휴지통에 두지 않아 할당량을 바로 돌려받는다(W9)
 
@@ -80,7 +81,6 @@ resource "cloudstack_instance" "worker" {
   zone               = data.cloudstack_zone.main.name
   network_id         = cloudstack_network.main.id
   ip_address         = local.worker_ips[count.index]
-  root_disk_size     = var.worker_root_disk_gb
   affinity_group_ids = var.use_anti_affinity ? [cloudstack_affinity_group.worker[0].id] : null
   expunge            = true
 

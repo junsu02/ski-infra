@@ -25,6 +25,12 @@ resource "cloudstack_ipaddress" "service" {
   tags       = local.tags
 }
 
+# 가상 라우터(VR)는 이 네트워크에 첫 VM을 만들 때 함께 뜬다. VR이 뜨는 도중에 방화벽 규칙을 넣으면
+# "Failed to create firewall rule"(errorcode 530)로 일부 규칙이 빠진다(2026-12-09 첫 apply, ai-log 사례 18).
+# 그래서 아래 방화벽 규칙은 앱 노드 VM이 다 만들어진 뒤(VR이 Running)에 만든다. 로드밸런서·포트포워딩은
+# VM을 참조하므로 원래 그 뒤에 만들어진다. 그동안 VM은 나가는 길이 막혀 있어, cloud-init이 k3s 설치 파일을
+# 받을 수 있을 때까지 기다린다(templates/k3s-node.yaml.tftpl).
+
 # ---- 나가는 길 ----
 # CloudStack egress 규칙의 cidr_list는 출발지(이 네트워크)다. provider 0.5.0에는 목적지 대역 인자가 없어
 # 목적지는 열린 채 포트로만 좁힌다. 파드 단위의 목적지 제한은 NetworkPolicy가 맡는다(SPEC 7장).
@@ -42,6 +48,8 @@ resource "cloudstack_egress_firewall" "egress" {
     protocol  = "udp"
     ports     = var.egress_ports.udp
   }
+
+  depends_on = [cloudstack_instance.app] # VR이 뜬 뒤에(위 설명)
 }
 
 # ---- 들어오는 길(가상 라우터 방화벽) ----
@@ -66,11 +74,13 @@ resource "cloudstack_firewall" "admin" {
   dynamic "rule" {
     for_each = var.separate_service_ip ? [] : [1]
     content {
-      cidr_list = var.service_cidrs
+      cidr_list = local.service_cidrs
       protocol  = "tcp"
       ports     = ["443"]
     }
   }
+
+  depends_on = [cloudstack_instance.app] # VR이 뜬 뒤에
 }
 
 resource "cloudstack_firewall" "service" {
@@ -78,10 +88,12 @@ resource "cloudstack_firewall" "service" {
   ip_address_id = local.service_ip_id
 
   rule {
-    cidr_list = var.service_cidrs
+    cidr_list = local.service_cidrs
     protocol  = "tcp"
     ports     = ["443"]
   }
+
+  depends_on = [cloudstack_instance.app] # VR이 뜬 뒤에
 }
 
 # ---- 로드밸런서(가상 라우터) ----

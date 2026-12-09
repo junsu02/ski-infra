@@ -18,6 +18,9 @@ locals {
   service_ip_id = var.separate_service_ip ? cloudstack_ipaddress.service[0].id : local.admin_ip_id
   service_ip    = var.separate_service_ip ? cloudstack_ipaddress.service[0].ip_address : local.admin_ip
 
+  # 서비스(443) 출발 대역. 따로 정하지 않으면 관리 포트와 같다(학교 VPN을 거친 접속)
+  service_cidrs = var.service_cidrs != null ? var.service_cidrs : var.admin_cidrs
+
   # 모든 노드에 붙이는 태그(정책 policy/terraform.rego가 project·role을 요구한다)
   tags = {
     project    = "ski-infra"

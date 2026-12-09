@@ -6,13 +6,14 @@ ssh_pwauth: false
 disable_root: true
 ssh_authorized_keys:
   - ${ssh_public_key}
-package_update: true
 write_files:
   - path: /etc/rancher/k3s/config.yaml
     owner: root:root
     permissions: "0600"
     encoding: b64
     content: ${config_b64}
+# 나가는 길(가상 라우터 egress 규칙)은 이 VM이 만들어진 뒤에 열린다(terraform/network.tf).
+# 그래서 부팅 때 apt 갱신(package_update)은 하지 않고, 설치 파일은 받을 때까지 10초 간격으로 최대 10분 되풀이한다.
 runcmd:
-  - [sh, -c, "curl -sfL --retry 5 --retry-delay 5 -o /root/k3s-install.sh '${install_url}'"]
+  - [sh, -c, "for i in $(seq 1 60); do curl -sfL --max-time 30 -o /root/k3s-install.sh '${install_url}' && break; sleep 10; done; test -s /root/k3s-install.sh"]
   - [sh, -c, "INSTALL_K3S_VERSION='${k3s_version}' INSTALL_K3S_EXEC='${k3s_role}' sh /root/k3s-install.sh"]

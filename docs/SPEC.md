@@ -174,7 +174,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 - 결과 중 사람이 보이는 결과 영상(`overlay.mp4`)과 영상 장면이 들어간 `tiles.png`·`roll_check.png`는 캡처·커밋하지 않는다. 수치 그래프(`inclination`·`form`·`roll`)만 시연·리포트에 쓴다. 결과 화면의 모양은 사람이 없는 합성 영상으로 확인한다.
 - 영상 저장소는 비공개, 접근은 만료 URL로만. 원본 영상과 결과 영상은 30일 뒤 지운다.
 - 접근 경로 분리: 사용자 경로(LB → ingress), 관리 경로(VPN → SSH·kubectl), 데이터 경로(NetworkPolicy로 api·worker만 DB·저장소 접근).
-- 들어오는 길: 가상 라우터 방화벽은 443만 연다. SSH와 kubectl(6443)은 VPN 대역에서만 받는다. ingress에서 TLS를 끝내고 요청 수를 제한한다.
+- 들어오는 길: 가상 라우터 방화벽은 443만 연다. SSH와 kubectl(6443)은 학교 VPN을 거친 접속에서만 받는다. 학교 VPN은 출발지를 VPN 서버의 내부망 주소 하나로 바꿔 보내므로(2026-12-09 확인) 방화벽은 'VPN 사용자 전체'까지만 좁히고, 그 안의 구분은 SSH 키와 k3s 클라이언트 인증서가 한다. ingress에서 TLS를 끝내고 요청 수를 제한한다.
 - 나가는 길: 격리 네트워크의 egress 기본 정책은 차단이다(오퍼링 고정값, W1). 가상 라우터에서는 TCP 80·443(패키지·k3s·이미지 내려받기, 학교 LLM)과 UDP 53·123(DNS·NTP)만 연다(`terraform/network.tf`). provider 0.5.0의 egress 규칙은 출발지 대역만 받고 목적지 대역 인자가 없어서 노드 단위로는 목적지를 좁힐 수 없다(2026-12-09 provider 스키마로 확인). 목적지 제한은 파드 단위로 한다: NetworkPolicy 기본 차단에 worker만 학교 LLM으로, api·worker만 DB·저장소로.
 - 이미지: GitHub Actions가 테스트 → linux/amd64 빌드 → trivy 검사를 거쳐 비공개 GHCR에 올린다. web·api·worker 컨테이너는 root가 아닌 사용자로 돈다(지금도 그렇다). 클러스터는 Pod Security와 최소 권한 RBAC을 쓴다.
 - IaC: tflint·checkov와 conftest 정책으로 위험한 설정(예: SSH를 0.0.0.0/0에 열기)을 apply 전에 막는다.
@@ -185,21 +185,21 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 ## 8. 필요 자원 (추정)
 
 - Medium(2 vCPU·4GB) 5대, 합계 10 vCPU·20GB: 앱 노드 3(k3s 서버 겸용), 워커 노드 2
-- 학생 기본 한도는 6 vCPU·12GB(Medium 3대, 실습 자료)라 증설을 받아야 한다. 증설 요청(슬랙 #민원상담)은 사람이 맡는다. 증설 전에는 `app_count = 1`, `worker_count = 1`(Medium 2대)로 Terraform·k3s를 먼저 확인한다(`terraform/README.md`).
+- 계정 한도는 증설을 받아 16 vCPU·32GB·VM 16대다(2026-12-09 콘솔 확인, 학생 기본은 6 vCPU·12GB). 기본 5대에 관측 노드 1대, S2 시연 때 워커 2대를 더한 Medium 8대(16 vCPU·32GB)까지 들어간다.
 - 관측 스택이 앱 노드(4GB)에 빠듯하면 관측 전용 노드를 1대 더한다(6대).
 - 피크 시간당 90건(4장)에 필요한 워커 노드는 Mac 측정값으로 약 7대다(10초 클립, arm64·CPU 2에서 258초 → 90 × 258 ÷ 3600 ≈ 6.5, `tests/baseline/README.md`). 운영 VM에서 다시 재고, 시험에서 7대를 다 띄우지 못하면 '늘린 만큼의 실측 + 계산'으로 보인다.
-- 디스크: SeaweedFS가 2벌로 두므로 저장 용량은 4장 추정(시즌 끝 약 220GB)의 두 배다. 과제 기간에는 시험 영상만 두므로 앱 노드마다 데이터 디스크 수십 GB면 된다(디스크 한도 확인).
+- 디스크: Solid Cloud는 루트 디스크 크기 지정을 무시하고 노드마다 20GB로 만든다(2026-12-09 첫 apply). 과제 기간에는 시험 영상만 두므로 DB·SeaweedFS·etcd를 앱 노드 루트 디스크에 둔다. 운영 규모는 SeaweedFS 2벌이라 4장 추정(시즌 끝 약 220GB)의 두 배가 필요해 데이터 디스크(`cloudstack_disk`)를 따로 붙여야 한다.
 
 ## 9. 열린 질문
 
 1. 마감일 (LMS 기준)
-2. Solid Cloud 디스크 한도 (vCPU·메모리 한도는 확인했고 증설이 필요하다, 8장)
+2. Solid Cloud 디스크 한도와 데이터 디스크용 디스크 오퍼링 (vCPU·메모리 한도는 16 vCPU·32GB로 확인, 루트 디스크는 20GB 고정, 8장)
 3. 서비스 이름
 4. GitHub 공개 전환 여부 (지금은 비공개. 공개하면 파이프라인 코드와 창업 수치도 공개)
 5. SeaweedFS 2벌 복제를 k3s에서 어떻게 올릴지 (Helm 차트·볼륨. 로컬은 compose로 1벌만 돌고, `videos/` 30일 보존은 `config/local/seaweedfs-init.sh`처럼 클러스터에서도 건다)
 6. TLS 인증서 (도메인이 없으면 자체 서명 인증서 등)
 7. 가상 라우터 LB를 지나도 클라이언트 IP가 남는지 (IP당 요청 수 제한의 전제), 죽은 노드를 빼는지
-8. Source NAT IP에 로드밸런서 규칙을 걸 수 있는지, 격리 네트워크(MTU 1450) 위에서 k3s 파드 간 통신이 되는지 (첫 apply 때 확인, `terraform/README.md`)
+8. 격리 네트워크(MTU 1450) 위에서 k3s 파드 간 통신이 되는지 (`terraform/README.md`). Source NAT IP에 로드밸런서 규칙은 걸린다(2026-12-09 첫 apply).
 9. affinity group 지원 여부
 
 정한 것 (2026-12-04)
@@ -215,6 +215,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 
 - 네트워크: 실습(W1·W3·W7)과 같은 격리 네트워크(`DefaultIsolatedNetworkOfferingWithSourceNatService`)에 노드를 두고, 가상 라우터의 방화벽·포트포워딩·로드밸런서로 들어오는 길을 연다. 학교 관리형 쿠버네티스(CKS, W11)는 Shared Network에서만 되고 격리망에서는 MTU 문제로 멈춰서, VM에 k3s를 직접 올린다.
 - 나가는 길: 목적지 허용 목록(옛 열린 질문 8)은 provider가 지원하지 않아 포트 제한 + NetworkPolicy로 정했다(7장).
+- 관리 포트 출발 주소: 실습 자료의 VPN 대역(10.8.0.0/24)이 아니라 VPN 서버의 내부망 주소 하나다(첫 apply에서 확인). Terraform 변수 `admin_cidrs`를 필수로 두고 실제 값은 tfvars에만 적는다.
 
 ## 10. 일정 (초안)
 

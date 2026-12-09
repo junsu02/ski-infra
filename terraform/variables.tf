@@ -62,20 +62,20 @@ variable "network_cidr" {
 }
 
 variable "admin_cidrs" {
-  description = "SSH·kubectl(6443)을 허용할 출발 대역. 학교 VPN 대역이다(W1: 10.8.0.0/24)"
+  description = "SSH·kubectl(6443)을 허용할 출발 주소. 학교 VPN은 접속을 VPN 서버의 내부망 주소 하나로 바꿔 보낸다(2026-12-09 확인). 그 주소/32를 terraform.tfvars에 적는다(찾는 법: README 준비 5)"
   type        = list(string)
-  default     = ["10.8.0.0/24"]
+  # 기본값을 두지 않는다. 실습 자료(W1)의 VPN 대역 10.8.0.0/24로 열었더니 아무 접속도 들어오지 못했다
 
   validation {
-    condition     = !contains(var.admin_cidrs, "0.0.0.0/0")
-    error_message = "관리 포트를 0.0.0.0/0에 열지 않는다."
+    condition     = length(var.admin_cidrs) > 0 && !contains(var.admin_cidrs, "0.0.0.0/0")
+    error_message = "관리 포트는 한 개 이상의 좁은 대역에만 연다(0.0.0.0/0 금지)."
   }
 }
 
 variable "service_cidrs" {
-  description = "서비스(443)를 허용할 출발 대역. 가상 라우터 공용 IP는 교내망(10.0.0.0/16) 주소라 교내·VPN에서만 닿는다"
+  description = "서비스(443)를 허용할 출발 대역. 비우면 admin_cidrs와 같다. 가상 라우터 공용 IP는 교내망(10.0.0.0/16) 주소라 교내·VPN에서만 닿는다"
   type        = list(string)
-  default     = ["10.8.0.0/24"]
+  default     = null
 }
 
 variable "egress_ports" {
@@ -130,18 +130,6 @@ variable "worker_offering" {
   description = "워커 노드 컴퓨트 오퍼링 이름"
   type        = string
   default     = "Medium"
-}
-
-variable "app_root_disk_gb" {
-  description = "앱 노드 루트 디스크(GB). DB·SeaweedFS 볼륨(local-path)이 여기에 놓인다"
-  type        = number
-  default     = 50
-}
-
-variable "worker_root_disk_gb" {
-  description = "워커 노드 루트 디스크(GB). 워커 이미지(모델 포함)와 작업 임시 파일"
-  type        = number
-  default     = 30
 }
 
 variable "use_anti_affinity" {
