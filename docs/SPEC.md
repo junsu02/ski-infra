@@ -107,7 +107,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
   워커 노드 ×2~N  taint로 워커만 올린다. 늘릴 때는 Terraform worker_count
 관측: kube-prometheus-stack (대기 작업 수·단계별 처리 시간·워커 CPU) → Alertmanager
 관리: VPN 대역에서만 SSH·kubectl(6443)
-나가는 길: 허용 목록만 (이미지 pull, 학교 LLM. 7장)
+나가는 길: 가상 라우터는 기본 차단에 TCP 80·443, UDP 53·123만. 목적지 제한은 파드 단위 NetworkPolicy (7장)
 이미지: GitHub Actions(테스트 → linux/amd64 빌드 → trivy 검사) → GHCR(비공개) → 노드가 pull
 ```
 
@@ -175,7 +175,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 - 영상 저장소는 비공개, 접근은 만료 URL로만. 원본 영상과 결과 영상은 30일 뒤 지운다.
 - 접근 경로 분리: 사용자 경로(LB → ingress), 관리 경로(VPN → SSH·kubectl), 데이터 경로(NetworkPolicy로 api·worker만 DB·저장소 접근).
 - 들어오는 길: 가상 라우터 방화벽은 443만 연다. SSH와 kubectl(6443)은 VPN 대역에서만 받는다. ingress에서 TLS를 끝내고 요청 수를 제한한다.
-- 나가는 길: 허용 목록으로만 연다. 노드는 이미지 pull(GHCR)과 설치 단계의 패키지·k3s 내려받기, 파드는 NetworkPolicy 기본 차단에 worker만 학교 LLM으로 나간다. CloudStack egress 규칙은 CIDR 단위라, 주소가 자주 바뀌는 곳(GHCR 같은 CDN)을 어떻게 열지는 9장에 남긴다.
+- 나가는 길: 격리 네트워크의 egress 기본 정책은 차단이다(오퍼링 고정값, W1). 가상 라우터에서는 TCP 80·443(패키지·k3s·이미지 내려받기, 학교 LLM)과 UDP 53·123(DNS·NTP)만 연다(`terraform/network.tf`). provider 0.5.0의 egress 규칙은 출발지 대역만 받고 목적지 대역 인자가 없어서 노드 단위로는 목적지를 좁힐 수 없다(2026-12-09 provider 스키마로 확인). 목적지 제한은 파드 단위로 한다: NetworkPolicy 기본 차단에 worker만 학교 LLM으로, api·worker만 DB·저장소로.
 - 이미지: GitHub Actions가 테스트 → linux/amd64 빌드 → trivy 검사를 거쳐 비공개 GHCR에 올린다. web·api·worker 컨테이너는 root가 아닌 사용자로 돈다(지금도 그렇다). 클러스터는 Pod Security와 최소 권한 RBAC을 쓴다.
 - IaC: tflint·checkov와 conftest 정책으로 위험한 설정(예: SSH를 0.0.0.0/0에 열기)을 apply 전에 막는다.
 - 외부 LLM(코치 한마디, 1.1 5b): 학교 SOLID LLM 게이트웨이(`dku-chat.kloud.zone`)로 보내는 것은 종목·점수·영역별 감점·감점 문구와 시각·리듬과 기울기 요약 수치뿐이다. 영상·그림·작업 ID·조회 토큰·파일 이름은 보내지 않고, LLM 응답 본문은 로그에 남기지 않는다. 게이트웨이 안내상 `local/` 모델(기본 `local/qwen3.8-27b`)은 학교 서버 밖으로 넘어갈 수 있고 `strict-local/` 모델만 학교 서버 안에 머문다. 지금 기본값은 `local/`이고(보내는 내용에 개인정보는 없다), 학교 밖으로 나가지 않게 하려면 `LLM_MODEL`을 `strict-local/` 모델로 바꾼다. 키(`LLM_API_KEY`)는 사람이 넣는다(로컬은 셸 환경 변수, 클러스터는 Kubernetes Secret).
@@ -185,7 +185,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 ## 8. 필요 자원 (추정)
 
 - Medium(2 vCPU·4GB) 5대, 합계 10 vCPU·20GB: 앱 노드 3(k3s 서버 겸용), 워커 노드 2
-- 학생 기본 한도는 6 vCPU·12GB(Medium 3대, 실습 자료)라 증설을 받아야 한다. 증설 요청(슬랙 #민원상담)은 사람이 맡는다.
+- 학생 기본 한도는 6 vCPU·12GB(Medium 3대, 실습 자료)라 증설을 받아야 한다. 증설 요청(슬랙 #민원상담)은 사람이 맡는다. 증설 전에는 `app_count = 1`, `worker_count = 1`(Medium 2대)로 Terraform·k3s를 먼저 확인한다(`terraform/README.md`).
 - 관측 스택이 앱 노드(4GB)에 빠듯하면 관측 전용 노드를 1대 더한다(6대).
 - 피크 시간당 90건(4장)에 필요한 워커 노드는 Mac 측정값으로 약 7대다(10초 클립, arm64·CPU 2에서 258초 → 90 × 258 ÷ 3600 ≈ 6.5, `tests/baseline/README.md`). 운영 VM에서 다시 재고, 시험에서 7대를 다 띄우지 못하면 '늘린 만큼의 실측 + 계산'으로 보인다.
 - 디스크: SeaweedFS가 2벌로 두므로 저장 용량은 4장 추정(시즌 끝 약 220GB)의 두 배다. 과제 기간에는 시험 영상만 두므로 앱 노드마다 데이터 디스크 수십 GB면 된다(디스크 한도 확인).
@@ -199,7 +199,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 5. SeaweedFS 2벌 복제를 k3s에서 어떻게 올릴지 (Helm 차트·볼륨. 로컬은 compose로 1벌만 돌고, `videos/` 30일 보존은 `config/local/seaweedfs-init.sh`처럼 클러스터에서도 건다)
 6. TLS 인증서 (도메인이 없으면 자체 서명 인증서 등)
 7. 가상 라우터 LB를 지나도 클라이언트 IP가 남는지 (IP당 요청 수 제한의 전제), 죽은 노드를 빼는지
-8. 나가는 길 허용 목록을 CIDR로 어떻게 정할지 (GHCR은 CDN이라 주소가 바뀐다)
+8. Source NAT IP에 로드밸런서 규칙을 걸 수 있는지, 격리 네트워크(MTU 1450) 위에서 k3s 파드 간 통신이 되는지 (첫 apply 때 확인, `terraform/README.md`)
 9. affinity group 지원 여부
 
 정한 것 (2026-12-04)
@@ -210,6 +210,11 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 정한 것 (2026-12-07)
 
 - 인프라: 학생 기본 한도(Medium 3대) 안에 맞추지 않고, 시나리오·사용자 급증·보안을 고려한 Medium VM 5대 설계로 간다(5장). 증설은 사람이 맡는다.
+
+정한 것 (2026-12-09)
+
+- 네트워크: 실습(W1·W3·W7)과 같은 격리 네트워크(`DefaultIsolatedNetworkOfferingWithSourceNatService`)에 노드를 두고, 가상 라우터의 방화벽·포트포워딩·로드밸런서로 들어오는 길을 연다. 학교 관리형 쿠버네티스(CKS, W11)는 Shared Network에서만 되고 격리망에서는 MTU 문제로 멈춰서, VM에 k3s를 직접 올린다.
+- 나가는 길: 목적지 허용 목록(옛 열린 질문 8)은 provider가 지원하지 않아 포트 제한 + NetworkPolicy로 정했다(7장).
 
 ## 10. 일정 (초안)
 

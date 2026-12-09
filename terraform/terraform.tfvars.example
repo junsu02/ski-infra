@@ -1,0 +1,14 @@
+# 복사해서 terraform.tfvars로 쓴다(git이 무시한다). 비밀 값은 여기에 적지 않고 환경 변수로 넣는다:
+#   export TF_VAR_api_key=...       # 콘솔 > 프로필 > 사용자 상세 > API 키
+#   export TF_VAR_secret_key=...
+#   export TF_VAR_k3s_token="$(openssl rand -hex 32)"   # 한 번 정하면 destroy 전까지 같은 값을 쓴다
+
+name_prefix    = "ski-20xxxxxx"                  # ski-학번
+ssh_public_key = "ssh-ed25519 AAAA... me@laptop" # ~/.ssh/id_ed25519.pub 내용
+
+# 기본값을 바꿀 때만 적는다
+# admin_cidrs   = ["10.8.0.0/24"]   # 학교 VPN 대역
+# service_cidrs = ["10.8.0.0/24"]
+# app_count     = 3
+# worker_count  = 2
+# use_anti_affinity = false

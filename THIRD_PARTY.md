@@ -57,6 +57,14 @@
 | SeaweedFS (`chrislusf/seaweedfs`) | 4.56 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
 | nginx (`nginxinc/nginx-unprivileged:1.30.6-alpine`, 화면·입구 `app/web`) | 1.30.6 | BSD-2-Clause (이미지 빌드 파일은 Apache-2.0, 알파인 패키지는 각자) | https://github.com/nginx/nginx, https://github.com/nginxinc/docker-nginx-unprivileged |
 
+## 인프라 (`terraform/`)
+
+| 이름 | 버전 | 라이선스 | 출처 |
+|---|---|---|---|
+| CloudStack Terraform provider (`cloudstack/cloudstack`) | 0.5.0 | Apache-2.0 | https://github.com/cloudstack/terraform-provider-cloudstack |
+| k3s (노드에 cloud-init으로 설치. Traefik·flannel·containerd·CoreDNS·local-path-provisioner·ServiceLB를 함께 넣는다) | v1.36.7+k3s1 | Apache-2.0 (같이 들어가는 Traefik은 MIT, 나머지는 Apache-2.0) | https://github.com/k3s-io/k3s |
+| Ubuntu 24.04 (Solid Cloud 템플릿 `Ubuntu_24.04`) | 24.04 | 패키지마다 각자 (Canonical 이미지) | https://ubuntu.com |
+
 ## 개발·검증 도구 (배포물에 넣지 않음)
 
 | 이름 | 버전 | 라이선스 | 출처 |
@@ -64,8 +72,8 @@
 | Terraform | 1.16.4 | BUSL-1.1 (자체 인프라 구축에 사용) | https://github.com/hashicorp/terraform |
 | TFLint | 0.66.0 | MPL-2.0 | https://github.com/terraform-linters/tflint |
 | Trivy | 0.76.2 | Apache-2.0 | https://github.com/aquasecurity/trivy |
-| Checkov | Docker 이미지 (D2에서 버전 고정) | Apache-2.0 | https://github.com/bridgecrewio/checkov |
-| Conftest | 0.71.1 | Apache-2.0 | https://github.com/open-policy-agent/conftest |
+| Checkov (`bridgecrew/checkov` Docker 이미지) | 3.4.14 | Apache-2.0 | https://github.com/bridgecrewio/checkov |
+| Conftest (OPA 1.21.1 포함) | 0.71.1 | Apache-2.0 | https://github.com/open-policy-agent/conftest |
 | Gitleaks | 8.30.1 | MIT | https://github.com/gitleaks/gitleaks |
 | k6 | 2.4.0 | AGPL-3.0 (수정 없이 부하 도구로 사용) | https://github.com/grafana/k6 |
 | Helm | 4.3.2 | Apache-2.0 | https://github.com/helm/helm |

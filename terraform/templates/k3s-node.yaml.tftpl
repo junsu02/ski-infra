@@ -1,0 +1,18 @@
+#cloud-config
+# ${hostname}: k3s ${k3s_role}. terraform/compute.tf가 채운다. 이 파일에는 비밀 값을 적지 않는다
+# (합류 토큰은 config_b64 안에 Terraform 변수로 들어온다).
+hostname: ${hostname}
+ssh_pwauth: false
+disable_root: true
+ssh_authorized_keys:
+  - ${ssh_public_key}
+package_update: true
+write_files:
+  - path: /etc/rancher/k3s/config.yaml
+    owner: root:root
+    permissions: "0600"
+    encoding: b64
+    content: ${config_b64}
+runcmd:
+  - [sh, -c, "curl -sfL --retry 5 --retry-delay 5 -o /root/k3s-install.sh '${install_url}'"]
+  - [sh, -c, "INSTALL_K3S_VERSION='${k3s_version}' INSTALL_K3S_EXEC='${k3s_role}' sh /root/k3s-install.sh"]
