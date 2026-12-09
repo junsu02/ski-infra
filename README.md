@@ -13,7 +13,19 @@
 
 ## 구성도
 
-구축 후 채운다. 초안은 `docs/SPEC.md` 5장에 있다.
+C4 모델로 세 장을 그렸다. 1·2장은 무엇이 무엇과 통신하는지, 3장은 그것이 Solid Cloud 어디에 놓이는지 보여 준다. 아직 구축 전의 설계안이며, 구축하면서 이름을 Terraform·매니페스트 리소스 이름과 맞춘다. 그림은 코드로 그린다([`docs/architecture/`](docs/architecture/README.md)).
+
+**1. 시스템 맥락**: 누가 쓰고 무엇에 기대나
+
+![시스템 맥락](docs/architecture/1-context.png)
+
+**2. 컨테이너**: 서비스 안에서 따로 도는 것들(점선은 아직 코드에 없음)
+
+![컨테이너](docs/architecture/2-container.png)
+
+**3. 배포**: Solid Cloud 위 k3s
+
+![배포](docs/architecture/3-deployment.png)
 
 ## 주요 수치
 

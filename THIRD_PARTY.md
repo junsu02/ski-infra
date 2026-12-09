@@ -69,3 +69,5 @@
 | Gitleaks | 8.30.1 | MIT | https://github.com/gitleaks/gitleaks |
 | k6 | 2.4.0 | AGPL-3.0 (수정 없이 부하 도구로 사용) | https://github.com/grafana/k6 |
 | Helm | 4.3.2 | Apache-2.0 | https://github.com/helm/helm |
+| diagrams (구성도, `docs/architecture`) | 0.25.1 | MIT (아이콘은 각 프로젝트의 로고·아이콘) | https://github.com/mingrammer/diagrams |
+| Graphviz | 16.1.2 | EPL-1.0 | https://graphviz.org |
