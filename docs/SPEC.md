@@ -129,13 +129,15 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 | 이미지 배포 | GitHub Actions → GHCR(비공개) | 클러스터 안 레지스트리, 노드에서 직접 빌드 | 레지스트리를 운영하지 않는다. 테스트·trivy 검사를 통과한 amd64 이미지만 올린다 |
 | 중간 산출물 | `pose.npz`·`roll.npz`를 영상 해시로 보관 | 매번 다시 계산 | 분석 로직만 바뀌면 가장 무거운 포즈 추정을 건너뛴다. 파이프라인이 이미 지원한다 |
 | DB | CloudNativePG 주·복제 | VM 2대 수동 복제 | 자동 전환과 백업을 선언형으로 관리한다 |
+| 저장소 메타데이터 | SeaweedFS filer의 파일 목록을 CloudNativePG의 별도 DB(`seaweedfs`)에 | filer마다 자기 디스크(leveldb) | filer 2개가 같은 목록을 보고, DB 복제·전환을 그대로 얻는다. 앱 계정은 그 DB에 접속할 수 없게 권한을 뺀다 |
+| 요청 수 제한 기준 | API 전체 상한(초당 50, 순간 100) | 클라이언트 IP별 | 학교 VPN이 출발지를 한 주소로 바꿔 보내고(2026-12-09), 가상 라우터 LB도 출발지를 남기는지 모른다. IP별로 걸면 모든 사용자가 한 IP로 묶인다 |
 | API 언어 | Spring Boot (Java) | FastAPI | 창업 계획서와 같고 본인 주력 언어라, AI가 만든 코드를 직접 검증하고 설명하기 쉽다. 워커(Python)와 언어가 다르지만 둘은 DB·저장소로만 이어진다 |
 
 ### 5.2 SPOF 점검 (초안)
 
 | 구성 요소 | 멈추면 | 대책 | 남는 위험 |
 |---|---|---|---|
-| ingress | 바깥 요청 전부 불가 | 2개 이상, 가상 라우터 LB가 앱 노드 3대로 나눠 보낸다 | LB가 죽은 노드를 빼는지 확인 필요 |
+| ingress | 바깥 요청 전부 불가 | Traefik 2개를 다른 앱 노드에(k3s 기본 1개를 `config/k8s/system`으로 늘림), 가상 라우터 LB가 앱 노드 3대로 나눠 보낸다 | LB가 죽은 노드를 빼는지 확인 필요 |
 | web | 화면 접속 불가 | 3개, 앱 노드마다 하나. 상태가 없다 | — |
 | api | 접수·조회 불가 | 2개 이상(HPA), 노드 분산, readiness probe | — |
 | worker | 분석 지연 | 워커 노드 2대 이상. 작업이 대기열에 남아 다른 워커가 처리, 리스 만료 후 재처리(v2) | 처리 중이던 작업은 처음부터 다시 |
@@ -176,7 +178,9 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 - 접근 경로 분리: 사용자 경로(LB → ingress), 관리 경로(VPN → SSH·kubectl), 데이터 경로(NetworkPolicy로 api·worker만 DB·저장소 접근).
 - 들어오는 길: 가상 라우터 방화벽은 443만 연다. SSH와 kubectl(6443)은 학교 VPN을 거친 접속에서만 받는다. 학교 VPN은 출발지를 VPN 서버의 내부망 주소 하나로 바꿔 보내므로(2026-12-09 확인) 방화벽은 'VPN 사용자 전체'까지만 좁히고, 그 안의 구분은 SSH 키와 k3s 클라이언트 인증서가 한다. ingress에서 TLS를 끝내고 요청 수를 제한한다.
 - 나가는 길: 격리 네트워크의 egress 기본 정책은 차단이다(오퍼링 고정값, W1). 가상 라우터에서는 TCP 80·443(패키지·k3s·이미지 내려받기, 학교 LLM)과 UDP 53·123(DNS·NTP)만 연다(`terraform/network.tf`). provider 0.5.0의 egress 규칙은 출발지 대역만 받고 목적지 대역 인자가 없어서 노드 단위로는 목적지를 좁힐 수 없다(2026-12-09 provider 스키마로 확인). 목적지 제한은 파드 단위로 한다: NetworkPolicy 기본 차단에 worker만 학교 LLM으로, api·worker만 DB·저장소로.
-- 이미지: GitHub Actions가 테스트 → linux/amd64 빌드 → trivy 검사를 거쳐 비공개 GHCR에 올린다. web·api·worker 컨테이너는 root가 아닌 사용자로 돈다(지금도 그렇다). 클러스터는 Pod Security와 최소 권한 RBAC을 쓴다.
+- 이미지: GitHub Actions가 테스트 → linux/amd64 빌드 → trivy 검사(CRITICAL이면 올리지 않음)를 거쳐 비공개 GHCR에 올린다. web·api·worker 컨테이너는 root가 아닌 사용자로 돈다.
+- 클러스터(`config/k8s`): 네임스페이스 `ski`는 Pod Security `restricted`를 집행한다(비루트 UID 10000 이상·권한 상승 없음·capabilities 전부 버림·seccomp, 앱과 SeaweedFS는 루트 파일 시스템 읽기 전용). 파드는 쿠버네티스 API 토큰을 받지 않는다(ServiceAccount 토큰 자동 마운트 끔, 우리 앱에는 RBAC 권한이 없다). NetworkPolicy는 기본 차단에 필요한 길만 연다: Traefik → web·api·저장소 S3, web → api·S3, api·worker → DB·S3, filer → DB, KEDA → DB. 워커만 학교 LLM 게이트웨이(220.149.241.197:443, 2026-12-11 DNS 조회)로 나간다. NetworkPolicy는 이름이 아니라 IP만 받으므로 주소가 바뀌면 코치 칸만 빠진다.
+- 클러스터 시크릿: 저장소에는 시크릿 매니페스트를 두지 않는다(정책 `config/k8s/policy`가 막는다). DB 계정은 CloudNativePG가, S3 키는 `scripts/k8s-secrets.sh`가 클러스터 안에서 무작위로 만들고 화면에 찍지 않는다. 학교 LLM 키와 GHCR 토큰은 사람이 환경 변수로 넣는다.
 - IaC: tflint·checkov와 conftest 정책으로 위험한 설정(예: SSH를 0.0.0.0/0에 열기)을 apply 전에 막는다.
 - 외부 LLM(코치 한마디, 1.1 5b): 학교 SOLID LLM 게이트웨이(`dku-chat.kloud.zone`)로 보내는 것은 종목·점수·영역별 감점·감점 문구와 시각·리듬과 기울기 요약 수치뿐이다. 영상·그림·작업 ID·조회 토큰·파일 이름은 보내지 않고, LLM 응답 본문은 로그에 남기지 않는다. 게이트웨이 안내상 `local/` 모델(기본 `local/qwen3.8-27b`)은 학교 서버 밖으로 넘어갈 수 있고 `strict-local/` 모델만 학교 서버 안에 머문다. 지금 기본값은 `local/`이고(보내는 내용에 개인정보는 없다), 학교 밖으로 나가지 않게 하려면 `LLM_MODEL`을 `strict-local/` 모델로 바꾼다. 키(`LLM_API_KEY`)는 사람이 넣는다(로컬은 셸 환경 변수, 클러스터는 Kubernetes Secret).
 - 시크릿: 사람이 환경 변수로 넣고 Kubernetes Secret으로 전달한다. 저장소에는 예시 파일만 둔다.
@@ -196,8 +200,8 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 2. Solid Cloud 디스크 한도와 데이터 디스크용 디스크 오퍼링 (vCPU·메모리 한도는 16 vCPU·32GB로 확인, 루트 디스크는 20GB 고정, 8장)
 3. 서비스 이름
 4. GitHub 공개 전환 여부 (지금은 비공개. 공개하면 파이프라인 코드와 창업 수치도 공개)
-5. SeaweedFS 2벌 복제를 k3s에서 어떻게 올릴지 (Helm 차트·볼륨. 로컬은 compose로 1벌만 돌고, `videos/` 30일 보존은 `config/local/seaweedfs-init.sh`처럼 클러스터에서도 건다)
-6. TLS 인증서 (도메인이 없으면 자체 서명 인증서 등)
+5. ~~SeaweedFS 2벌 복제를 k3s에서 어떻게 올릴지~~ → 정함(2026-12-11, 아래)
+6. TLS 인증서 (도메인이 없어 지금은 Traefik 기본 자체 서명 인증서)
 7. 가상 라우터 LB를 지나도 클라이언트 IP가 남는지 (IP당 요청 수 제한의 전제), 죽은 노드를 빼는지
 8. 격리 네트워크(MTU 1450) 위에서 k3s 파드 간 통신이 되는지 (`terraform/README.md`). Source NAT IP에 로드밸런서 규칙은 걸린다(2026-12-09 첫 apply).
 9. affinity group 지원 여부
@@ -216,6 +220,13 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 - 네트워크: 실습(W1·W3·W7)과 같은 격리 네트워크(`DefaultIsolatedNetworkOfferingWithSourceNatService`)에 노드를 두고, 가상 라우터의 방화벽·포트포워딩·로드밸런서로 들어오는 길을 연다. 학교 관리형 쿠버네티스(CKS, W11)는 Shared Network에서만 되고 격리망에서는 MTU 문제로 멈춰서, VM에 k3s를 직접 올린다.
 - 나가는 길: 목적지 허용 목록(옛 열린 질문 8)은 provider가 지원하지 않아 포트 제한 + NetworkPolicy로 정했다(7장).
 - 관리 포트 출발 주소: 실습 자료의 VPN 대역(10.8.0.0/24)이 아니라 VPN 서버의 내부망 주소 하나다(첫 apply에서 확인). Terraform 변수 `admin_cidrs`를 필수로 두고 실제 값은 tfvars에만 적는다.
+
+정한 것 (2026-12-11)
+
+- SeaweedFS(옛 열린 질문 5): 공식 Helm 차트 4.56.0(이미지는 compose와 같은 4.56). master 3개(raft), volume 3개를 앱 노드마다 하나씩 두고 복제 `001`(같은 랙 다른 서버에 2벌), filer 2개(S3 게이트웨이 포함). 볼륨은 앱 노드 루트 디스크(local-path, 노드마다 6GB). 버킷과 `videos/` 30일 보존은 Job(`config/k8s/jobs/storage-init.yaml`)이 건다(두 번 돌려도 같다).
+- 배포 방식: 우리 앱·DB·정책은 kustomize(`config/k8s/base`), 오퍼레이터와 SeaweedFS는 버전을 고정한 Helm 차트. 우리 이미지 태그는 git 태그를 따른다. 적용 전 `scripts/k8s-check.sh`(kubeconform·kube-linter·trivy·checkov·conftest)를 통과해야 한다.
+- 워커 확장(S2 v2): KEDA가 '대기 작업 + 30분 안에 시작한 처리 중 작업' 수로 0~2개. 처리 중 작업을 세지 않으면 마지막 작업을 처리하는 도중에 워커를 0개로 줄인다. v1(S2 전)은 `config/k8s/keda`를 적용하지 않고 2개 고정으로 잰다.
+- 입구: k3s 내장 Traefik을 2개로 늘려 앱 노드에 나눠 둔다. 요청 수 제한은 API 전체 상한으로 건다(5.1).
 
 ## 10. 일정 (초안)
 

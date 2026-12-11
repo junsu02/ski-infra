@@ -1,0 +1,64 @@
+# PostgreSQL 주·복제 (CloudNativePG). 작업 테이블이 곧 대기열이라 이 DB가 멈추면 접수·조회·분석이 다 멈춘다.
+#  - 2대를 서로 다른 앱 노드에 둔다(required anti-affinity). 주가 죽으면 오퍼레이터가 복제를 주로 올리고
+#    서비스 ski-db-rw가 새 주를 가리킨다. PDB도 오퍼레이터가 만든다.
+#  - 앱 계정 ski와 비밀번호는 오퍼레이터가 만들어 Secret ski-db-app에 둔다(username·password·uri 등).
+#    사람이 비밀번호를 만들거나 저장소에 둘 일이 없다.
+#  - SeaweedFS filer의 파일 목록은 같은 클러스터의 seaweedfs DB에 둔다. 계정을 앱과 나눈다.
+# 백업(barman-cloud)과 복구 시험은 측정 단계에서 더한다.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ski-db
+spec:
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie # 로컬 compose와 같은 18.7
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: ski
+      owner: ski
+  storage:
+    storageClass: local-path
+    size: 5Gi # local-path는 크기를 강제하지 않는다. 루트 디스크(20GB)를 다른 것과 나눠 쓴다
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    nodeSelector:
+      role: app
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  postgresql:
+    parameters:
+      shared_buffers: 128MB
+      max_connections: "100"
+---
+# filer 전용 역할. 비밀번호는 오퍼레이터가 만들어 Secret ski-db-seaweedfs-password에 둔다
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: ski-db-seaweedfs
+spec:
+  cluster:
+    name: ski-db
+  name: seaweedfs
+  login: true
+  connectionLimit: 50
+  password:
+    mode: generate
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: ski-db-seaweedfs
+spec:
+  cluster:
+    name: ski-db
+  name: seaweedfs
+  owner: seaweedfs
+  permissions:
+    # 새 DB는 기본으로 모든 역할(PUBLIC)이 접속할 수 있다. 앱 계정 ski가 filer DB에 들어오지 못하게 막는다
+    connect:
+      - name: public
+        type: revoke

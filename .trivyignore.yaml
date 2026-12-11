@@ -1,0 +1,21 @@
+# trivy 예외(CI 이미지 검사 .github/workflows/images.yml, 수용한 위험). 기한이 지나면 다시 실패한다.
+# 2026-12-11 로컬 이미지 검사에서 web(nginxinc/nginx-unprivileged:1.30.6-alpine)에 나온 CRITICAL 5건.
+# 고친 버전(nginx 1.30.7)의 비루트 이미지가 아직 없다. 나오면 Dockerfile을 올리고 이 목록을 지운다.
+# web의 nginx는 클러스터 안에서 평문 HTTP/1.1(8080)로 정적 파일만 준다. TLS·HTTP/2는 Traefik이 끝낸다.
+# 모듈(http_v2·http_v3·mail)은 빌드에 들어 있지만 설정(app/web/nginx/default.conf.template)에서 켜지 않는다.
+vulnerabilities:
+  - id: CVE-2026-113425
+    statement: nginx 메일 프록시의 use-after-free. 메일 프록시(mail 블록)를 쓰지 않는다
+    expired_at: 2027-01-31
+  - id: CVE-2026-121810
+    statement: nginx HTTP/3의 use-after-free. listen에 quic·http3를 켜지 않는다
+    expired_at: 2027-01-31
+  - id: CVE-2026-123007
+    statement: nginx HTTP/2 흐름 제어 넘침. listen에 http2를 켜지 않는다(Traefik이 HTTP/1.1로 넘긴다)
+    expired_at: 2027-01-31
+  - id: CVE-2026-123633
+    statement: nginx HTTP/2의 use-after-free. 위와 같이 HTTP/2를 쓰지 않는다
+    expired_at: 2027-01-31
+  - id: CVE-2026-111497
+    statement: brotli 해제기의 범위 밖 쓰기. 이미지 안에서 brotli-libs를 쓰는 것은 freetype·libcurl뿐이고(apk info -r), nginx는 이를 쓰지 않는다
+    expired_at: 2027-01-31

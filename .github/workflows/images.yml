@@ -1,0 +1,115 @@
+# 테스트 → linux/amd64 이미지 빌드 → trivy 검사 → GHCR에 올리기 (SPEC 5장 '이미지 배포', 7장)
+#  - main에 push: 테스트·빌드·검사 후 sha-<커밋> 태그로 올린다
+#  - v* 태그 push: 위와 같고 버전 태그(v0.1.0 → 0.1.0)도 붙인다. config/k8s/base/kustomization.yaml의 newTag가 이것을 쓴다
+#  - pull request: 테스트·빌드·검사만 하고 올리지 않는다
+# 검사 기준: 고친 버전이 있는 CRITICAL 취약점이 있으면 실패. 수용한 예외는 .trivyignore.yaml(이유·기한)
+# 외부 액션은 태그가 아니라 커밋 SHA로 고정한다(태그를 바꿔치기하는 공급망 공격 대비)
+name: images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.76.2
+
+jobs:
+  test-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+      - name: gradle test (Testcontainers로 PostgreSQL을 띄운다)
+        working-directory: app/api
+        run: ./gradlew test --no-daemon
+
+  test-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: 점수·코치 단위 시험
+        run: python3 -m unittest discover -s app/worker/tests
+
+  image:
+    needs: [test-api, test-worker]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, web, worker]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/ski-infra-${{ matrix.app }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+      - name: 빌드 (linux/amd64, 검사용으로 로컬에 싣는다)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app/${{ matrix.app }}
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: ski-infra-${{ matrix.app }}:scan
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+      - name: trivy 검사 (고친 버전이 있는 CRITICAL이면 실패, HIGH는 표로 남긴다)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            -v "$PWD/.trivyignore.yaml":/trivyignore.yaml:ro "$TRIVY_IMAGE" \
+            image --quiet --ignore-unfixed --ignorefile /trivyignore.yaml \
+            --severity CRITICAL --exit-code 1 "ski-infra-${{ matrix.app }}:scan"
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+            -v "$PWD/.trivyignore.yaml":/trivyignore.yaml:ro "$TRIVY_IMAGE" \
+            image --quiet --ignore-unfixed --ignorefile /trivyignore.yaml \
+            --severity HIGH --exit-code 0 "ski-infra-${{ matrix.app }}:scan"
+      - if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: GHCR에 올리기 (검사한 바로 그 이미지에 태그를 붙여 올린다)
+        if: github.event_name != 'pull_request'
+        env:
+          SCANNED: ski-infra-${{ matrix.app }}:scan
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for t in $TAGS; do
+            docker tag "$SCANNED" "$t"
+            docker push "$t"
+          done

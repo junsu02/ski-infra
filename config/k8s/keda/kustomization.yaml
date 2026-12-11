@@ -1,0 +1,10 @@
+# kubectl apply -k config/k8s/keda   (KEDA 설치 뒤, S2 v2를 잴 때)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ski
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ski
+    includeSelectors: false
+resources:
+  - worker-scaledobject.yaml

@@ -2,27 +2,29 @@
 # 업로드 → 접수 → 분석 → 리포트·결과 영상·참고 점수를 한 번 돌리고 걸린 시간을 찍는다.
 #   scripts/e2e.sh <영상.mp4> [입구 주소, 기본 http://localhost:8080(web)]
 #   RECORD=tests/baseline/<파일>.jsonl NOTE="측정 조건" scripts/e2e.sh <영상.mp4>   # 결과를 JSON 한 줄로 쌓는다
+#   INSECURE=1 scripts/e2e.sh <영상.mp4> https://<서비스 주소>   # 클러스터: Traefik 자체 서명 인증서라 검증을 끈다
 # 영상은 저장소 밖에 둔다(CLAUDE.md 규칙 4). 조회 토큰과 영상 파일 이름은 기록하지 않는다.
 # 결과 화면 링크에는 토큰이 들어 있어서 터미널에만 찍고 RECORD 파일에는 넣지 않는다.
 set -eu
 video=$1
 api=${2:-http://localhost:8080}
+k=${INSECURE:+-k} # 비어 있으면 인자가 사라지도록 아래에서 따옴표 없이 쓴다
 size=$(wc -c < "$video" | tr -d ' ')
 field() { python3 -c "import json, sys; print(json.load(sys.stdin)$1)"; }
 
 t0=$(date +%s)
-resp=$(curl -fsS -X POST "$api/api/uploads" -H 'Content-Type: application/json' -d "{\"sizeBytes\": $size}")
+resp=$(curl $k -fsS -X POST "$api/api/uploads" -H 'Content-Type: application/json' -d "{\"sizeBytes\": $size}")
 id=$(printf '%s' "$resp" | field "['jobId']")
 token=$(printf '%s' "$resp" | field "['token']")
 url=$(printf '%s' "$resp" | field "['uploadUrl']")
-curl -fsS -X PUT -H 'Content-Type: video/mp4' --data-binary "@$video" "$url" > /dev/null
+curl $k -fsS -X PUT -H 'Content-Type: video/mp4' --data-binary "@$video" "$url" > /dev/null
 t1=$(date +%s)
-curl -fsS -X POST "$api/api/jobs/$id/submit?token=$token" > /dev/null
+curl $k -fsS -X POST "$api/api/jobs/$id/submit?token=$token" > /dev/null
 echo "작업 $id 접수: 영상 $((size / 1024))KB, 업로드 $((t1 - t0))초"
 echo "결과 화면: $api/#/jobs/$id/$token"
 
 while :; do
-  r=$(curl -fsS "$api/api/jobs/$id?token=$token")
+  r=$(curl $k -fsS "$api/api/jobs/$id?token=$token")
   st=$(printf '%s' "$r" | field "['status']")
   case $st in done | failed) break ;; esac
   sleep 3
@@ -30,13 +32,13 @@ done
 t2=$(date +%s)
 echo "결과 $st: 접수 → 완료 $((t2 - t1))초"
 fig=$(printf '%s' "$r" | field "['report']['figures']['inclination']" 2> /dev/null || true)
-[ -n "$fig" ] && echo "리포트 그림 URL(inclination) 응답: $(curl -s -o /dev/null -w '%{http_code}' "$fig")"
+[ -n "$fig" ] && echo "리포트 그림 URL(inclination) 응답: $(curl $k -s -o /dev/null -w '%{http_code}' "$fig")"
 vid=$(printf '%s' "$r" | field "['report']['video']" 2> /dev/null || true)
 ov_bytes=""
 case $vid in
   http*)
     # 브라우저처럼 앞부분만 범위 요청한다. 206이어야 영상을 앞뒤로 옮겨 볼 수 있다. 영상 내용은 받지 않는다
-    res=$(curl -s -r 0-1023 -o /dev/null -w '%{http_code} %{content_type} %header{content-range}' "$vid")
+    res=$(curl $k -s -r 0-1023 -o /dev/null -w '%{http_code} %{content_type} %header{content-range}' "$vid")
     echo "결과 영상 URL 응답(범위 요청): $res"
     ov_bytes=${res##*/}
     case $ov_bytes in '' | *[!0-9]*) ov_bytes="" ;; esac

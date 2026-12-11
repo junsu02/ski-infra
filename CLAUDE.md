@@ -24,6 +24,7 @@
 
 - Terraform: `terraform fmt -check -recursive`, `terraform validate`, `tflint`, `checkov -d terraform`이 통과해야 한다. 조치하지 않은 항목은 사유를 `docs/REPORT.md` 4.3절에 남긴다.
 - 정책: `terraform show -json` 결과에 `conftest test`가 통과해야 한다.
+- 쿠버네티스(`config/k8s`): `scripts/k8s-check.sh`(kubeconform·kube-linter·trivy·checkov·conftest)가 통과해야 한다. 건너뛴 규칙은 이유를 `config/k8s/.checkov.yaml`과 `docs/REPORT.md` 4.3절에 남긴다. 실제 클러스터에 올리기 전 큰 변경은 로컬에 버리는 k3s를 띄워 확인한다(`config/k8s/README.md` 로컬 검증 기록).
 - 앱: 테스트가 통과해야 한다(`cd app/api && ./gradlew test`, Docker 필요. 점수 규칙은 `python3 -m unittest discover -s app/worker/tests`). 배포용 컨테이너 이미지는 `linux/amd64`로 빌드한다(개발 PC가 Apple Silicon이다). compose를 다시 올릴 때마다 도는 단계(초기화 등)는 두 번 돌려 봐서 멱등인지 확인한다.
 - 화면(`app/web`): 바꾸면 compose로 띄워 브라우저에서 업로드 → 진행 → 리포트(또는 실패 안내)까지 직접 확인하고, 콘솔에 오류(CSP 위반 포함)가 없어야 한다. 화면에서 올리는 시험 영상은 사람이 없는 합성 영상을 쓴다(고르면 미리보기가 뜬다). 실제 영상은 `scripts/e2e.sh`로 올린다. 실제 영상의 결과 화면은 맨 위 결과 영상에 사람이 보이므로 캡처하지 않고, 결과 영상은 `e2e.sh`의 범위 요청 응답과 브라우저 JS 값(재생 준비 상태·길이·크기)으로만 확인한다. 결과 화면의 모양은 결과 영상 자리에 합성 시험 패턴을 넣은 확인용 작업으로 보고, 끝나면 그 작업을 지운다. '영상 장면 보기'(`tiles`·`roll_check`)는 열지 않는다. 웹을 다시 빌드한 뒤에는 페이지를 새로고침하고 확인한다(주소의 `#` 뒤만 바꾸면 예전 `app.js`가 그대로 돈다).
 - 커밋 전: `gitleaks git --pre-commit --staged`(스테이징된 변경)와 커밋 뒤 `gitleaks git`(이력) 결과가 0건이어야 한다. 작업 폴더 전체(`gitleaks dir`)는 git이 무시하는 로컬 `.env`까지 잡으므로 기준으로 쓰지 않는다.

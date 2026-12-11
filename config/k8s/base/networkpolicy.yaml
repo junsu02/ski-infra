@@ -1,0 +1,233 @@
+# 데이터 경로 분리(SPEC 7장): 네임스페이스 ski는 들어오고 나가는 연결을 모두 막고, 필요한 길만 연다.
+# k3s는 내장 kube-router로 NetworkPolicy를 집행한다. kubelet 상태 검사(probe)는 노드에서 오므로 막히지 않는다.
+#
+#   Traefik(kube-system) ─▶ web 8080, api 8080, SeaweedFS S3 8333
+#   web ─▶ api 8080, S3 8333            (로컬 compose용 프록시. 클러스터에서는 ingress가 직접 나눈다)
+#   api ─▶ DB 5432, S3 8333
+#   worker ─▶ DB 5432, S3 8333, 학교 LLM 443
+#   SeaweedFS ◀▶ SeaweedFS, filer ─▶ DB 5432
+#   KEDA(keda) ─▶ DB 5432               (대기 작업 수 조회)
+#   CloudNativePG 오퍼레이터 ─▶ DB 8000(상태), DB ◀▶ DB(복제), DB ─▶ API 서버
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ski-web }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-api }
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: filer }
+      ports:
+        - { protocol: TCP, port: 8333 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ski-api }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-web }
+      ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: ski-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: filer }
+      ports:
+        - { protocol: TCP, port: 8333 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ski-worker }
+  policyTypes: [Ingress, Egress]
+  ingress: [] # 들어오는 연결 없음(지표 수집은 관측 단계에서 연다)
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: ski-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: filer }
+      ports:
+        - { protocol: TCP, port: 8333 }
+    # 학교 SOLID LLM(dku-chat.kloud.zone, 2026-12-11 DNS 조회). 주소가 바뀌면 코치 칸만 빠지고 리포트는 나온다
+    - to:
+        - ipBlock: { cidr: 220.149.241.197/32 }
+      ports:
+        - { protocol: TCP, port: 443 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: seaweedfs
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: seaweedfs }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # master·volume·filer끼리(raft, 하트비트, 데이터 읽기·쓰기)와 버킷 초기화 작업
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-storage-init }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs }
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: ski-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: seaweedfs-s3
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: filer }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-api }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-worker }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-web }
+      ports:
+        - { protocol: TCP, port: 8333 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: storage-init
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: ski-storage-init }
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db
+spec:
+  podSelector:
+    matchLabels: { cnpg.io/cluster: ski-db }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-api }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: ski-worker }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: seaweedfs, app.kubernetes.io/component: filer }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: keda }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: keda-operator }
+      ports:
+        - { protocol: TCP, port: 5432 }
+    - from: # 오퍼레이터가 인스턴스 상태를 묻는다
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: cnpg-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: cloudnative-pg }
+      ports:
+        - { protocol: TCP, port: 8000 }
+    - from: # 주·복제끼리(스트리밍 복제, 복제 생성 작업)
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: ski-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 8000 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { cnpg.io/cluster: ski-db }
+      ports:
+        - { protocol: TCP, port: 5432 }
+        - { protocol: TCP, port: 8000 }
+    # 인스턴스 관리자가 쿠버네티스 API 서버를 본다. 서비스 주소(10.43.0.1:443)는 노드 주소:6443으로 바뀌어 나간다.
+    # 노드 대역은 terraform의 network_cidr 기본값과 같다
+    - to:
+        - ipBlock: { cidr: 10.43.0.1/32 }
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock: { cidr: 192.168.50.0/24 }
+      ports:
+        - { protocol: TCP, port: 6443 }

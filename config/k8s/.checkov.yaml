@@ -1,0 +1,15 @@
+# checkov(kubernetes) 설정. scripts/k8s-check.sh가 쓴다. 건너뛰는 규칙과 이유(docs/REPORT.md 4.3절에도 옮긴다)
+skip-check:
+  # 이미지 pull 정책 Always: 이미지는 버전 태그(0.1.0, 4.56)로 고정하고 새 버전은 새 태그로 낸다.
+  # Always면 파드가 뜰 때마다 GHCR에 묻게 되어, 레지스트리가 멈추면 노드에 이미지가 있어도 재시작이 실패한다
+  - CKV_K8S_15
+  # 이미지 다이제스트 고정: 태그 고정 + CI의 trivy 검사로 대신한다. 우리 이미지는 CI가 태그를 한 번만 만든다.
+  # 다이제스트 고정은 개선 과제로 남긴다
+  - CKV_K8S_43
+  # 시크릿을 환경 변수 대신 파일로: 앱(Spring Boot·워커·SeaweedFS filer)이 설정을 환경 변수로 받는다.
+  # 값은 매니페스트에 없고 Secret 참조만 있다. 파일로 바꾸려면 앱 코드를 바꿔야 한다
+  - CKV_K8S_35
+  # 서비스 계정 토큰 자동 마운트: SeaweedFS 차트는 파드가 아니라 서비스 계정에서 끈다
+  # (helm/seaweedfs-values.yaml global.seaweedfs.automountServiceAccountToken: false). 우리 매니페스트는 파드에서 끄고,
+  # 빠지면 conftest 정책이 경고한다
+  - CKV_K8S_38

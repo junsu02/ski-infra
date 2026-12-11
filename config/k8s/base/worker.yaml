@@ -1,0 +1,98 @@
+# 분석 워커. 워커 노드(taint role=worker)에만 올라가고, 노드마다 1개(요청 CPU 1.5개)가 돈다.
+# v1은 2개 고정이다. 대기 작업 수로 늘리고 줄이는 KEDA 규칙은 config/k8s/keda/에 따로 있다(시나리오 S2).
+# 종료 신호를 받으면 하던 작업을 끝내고 멈춘다(worker.py _on_term) → 유예 시간을 작업 하나보다 길게 둔다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ski-worker
+  labels:
+    app.kubernetes.io/name: ski-worker
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ski-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ski-worker
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      nodeSelector:
+        role: worker
+      tolerations:
+        - { key: role, operator: Equal, value: worker, effect: NoSchedule }
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: ski-worker
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # 이미지의 app 사용자
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 900 # 60초 영상 하나의 분석보다 넉넉하게
+      containers:
+        - name: worker
+          image: ghcr.io/junsu02/ski-infra-worker
+          ports:
+            - { name: metrics, containerPort: 9100 }
+          env:
+            - name: DATABASE_URL # postgresql://ski:…@ski-db-rw.ski:5432/ski (오퍼레이터가 만든 값)
+              valueFrom: { secretKeyRef: { name: ski-db-app, key: uri } }
+            - { name: S3_ENDPOINT, value: "http://seaweedfs-s3:8333" }
+            - { name: S3_BUCKET, value: ski }
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: ski-s3-app, key: access-key } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: ski-s3-app, key: secret-key } }
+            # 코치(학교 LLM). Secret이 없으면 키가 비어 코치 단계를 건너뛰고 리포트는 그대로 낸다
+            - name: LLM_API_KEY
+              valueFrom: { secretKeyRef: { name: ski-llm, key: api-key, optional: true } }
+            - { name: LLM_BASE_URL, value: "https://dku-chat.kloud.zone/llm" }
+            - { name: LLM_MODEL, value: local/qwen3.8-27b }
+            # 루트 파일 시스템이 읽기 전용이라 matplotlib 설정·캐시를 /tmp에 둔다. 없으면 홈 폴더에 쓸 수 없다는
+            # 경고를 내고 임시 폴더를 만든다(2026-12-11 로컬 k3s에서 확인).
+            # XDG_CACHE_HOME은 바꾸지 않는다: rtmlib이 이 값으로 모델 폴더(~/.cache/rtmlib, 이미지에 넣어 둠)를 찾는다
+            - { name: MPLCONFIGDIR, value: /tmp/matplotlib }
+          readinessProbe:
+            tcpSocket: { port: metrics }
+            periodSeconds: 10
+          livenessProbe: # 지표 서버는 별도 스레드라 분석 중에도 응답한다
+            httpGet: { path: /metrics, port: metrics }
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 1500m, memory: 2Gi }
+            limits: { cpu: "2", memory: 3Gi } # compose와 같은 상한(cpus 2, mem_limit 3g)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp } # 작업마다 임시 폴더(영상·중간 산출물·결과 영상)
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 4Gi }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ski-worker
+spec:
+  # 준비되지 않은(망가진) 파드는 예산과 상관없이 내보낼 수 있게 한다. 그런 파드가 노드 비우기(drain)를 막지 않게
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ski-worker

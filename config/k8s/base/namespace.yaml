@@ -1,0 +1,11 @@
+# 서비스 전체가 이 네임스페이스 하나에 있다(web·api·worker·DB·SeaweedFS).
+# Pod Security restricted: 루트 실행·권한 상승·hostPath·특권 컨테이너를 쓰는 파드는 만들어지지 않는다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ski
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

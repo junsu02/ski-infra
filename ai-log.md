@@ -32,6 +32,9 @@
 | 2026-12-09 | Terraform 기본 구성(격리 네트워크·가상 라우터 방화벽·LB·포트포워딩·k3s 노드 VM) | W1·W9·W11 실습 자료에서 오퍼링 이름·VPN 대역·MTU·egress 기본 정책을 찾아 대조, provider 0.5.0 스키마를 `terraform providers schema -json`으로 뽑아 인자 이름 확인, cloud-init을 더미 값으로 렌더링해 YAML 파싱, fmt·validate·tflint·trivy·checkov, 정책 단위 시험 8개 | `terraform/`. plan·apply는 키·VPN이 필요해 아직 안 함. 범용 분석기에 CloudStack 규칙이 없다는 것도 확인(checkov 대상 0개) |
 | 2026-12-09 | 첫 apply(사람이 실행)와 실패 수정 | plan·apply 출력과 다시 뜬 plan의 state, 고친 뒤 fmt·validate·tflint·trivy·checkov·정책 단위 시험, cloud-init을 가짜 값으로 렌더링해 YAML 파싱 | 로드밸런서는 Source NAT IP에 걸림. 방화벽 순서·루트 디스크를 고침 (틀린 사례 18·19). destroy 후 다시 만든 apply는 에러 없음 |
 | 2026-12-09 | 첫 apply 뒤 SSH·kubectl·443이 모두 시간 초과인 원인 찾기 | VPN 주소·경로(`ifconfig`·`route get`), 포트별 `nc`, 콘솔의 방화벽·포트포워딩·LB·VM 상태, 핫스팟으로 바꿔 재시도, W1 실습 26쪽의 임시 진단(출발 대역 넓히기) 후 VM에서 `$SSH_CONNECTION` 확인 | 학교 VPN이 출발지를 VPN 서버 내부 주소 하나로 바꿔 보냄. 실습 자료의 10.8.0.0/24와 다름 → `admin_cidrs`를 필수 변수로. 이후 2201·6443·443 연결, 노드 5대 Ready |
+| 2026-12-11 | 쿠버네티스 배포 구성(CloudNativePG DB, SeaweedFS, api·web·worker, Traefik 입구, NetworkPolicy, PDB, HPA, KEDA)과 배포 전 검사 스크립트 | 고정한 차트를 `helm template`으로 렌더링해 값 이름을 대조, kubeconform(고정한 차트의 CRD로 스키마를 만들어 검사)·kube-linter·trivy·checkov·conftest(정책 단위 시험 15개), shellcheck | `config/k8s/`, `scripts/k8s-check.sh`. kube-linter·checkov 지적(anti-affinity·PDB·UID 10000 이상·CPU 상한)을 고침, 건너뛴 규칙 4개는 이유를 적음. 틀린 사례 22 |
+| 2026-12-11 | 이미지 빌드 워크플로(테스트 → amd64 빌드 → trivy → GHCR) | actionlint, 액션을 커밋 SHA로 고정, 로컬 이미지 3개를 같은 기준으로 trivy 미리 검사 | `.github/workflows/images.yml`. web의 nginx CRITICAL 5건은 쓰지 않는 기능이라 이유·만료일과 함께 예외(`.trivyignore.yaml`) |
+| 2026-12-11 | 실제 클러스터에 올리기 전에 버리는 k3s(Docker, 서버 1 + 워커 1)에서 끝까지 올려 보기 | Pod Security 통과, 시크릿 스크립트 두 번 실행, DB 역할·접속 권한 조회, filer의 DB 저장소, 버킷 Job 두 번 실행, 443으로 업로드·크기 위조 403, 합성 영상 작업 처리, NetworkPolicy 열림·막힘 7가지, KEDA 0 → 1개 | 동작(`config/k8s/README.md` 로컬 검증 기록). 틀린 사례 20·21. 실제 클러스터 적용은 사람이 한다 |
 
 ## AI가 틀린 사례
 
@@ -167,3 +170,24 @@
 - 틀린 내용: 앱 노드 50GB, 워커 노드 30GB로 `root_disk_size`를 지정했다. Solid Cloud는 지정값을 무시하고 20GB로 만들었다. provider가 이 값을 다시 읽으면 20이라, 다음 plan마다 "20 → 50, 교체"가 떠서 VM 5대를 모두 다시 만들려 했다. 실습에서 디스크 크기를 바꿔 본 적이 없는데 확인 없이 넣었다. README에는 '디스크 한도'만 확인할 것으로 적었다.
 - 알아챈 방법: 첫 apply 뒤 사람이 다시 뜬 plan에서 `root_disk_size = 20 -> 50 # forces replacement`.
 - 고친 방법: `root_disk_size`와 변수 두 개를 뺐다. 20GB에 DB·SeaweedFS·etcd·이미지가 함께 놓이는 한계와 운영 규모에서는 데이터 디스크가 필요하다는 점을 README·SPEC 8장에 적었다.
+
+### 20. 경고를 끄려고 바꾼 캐시 위치가 모델 경로까지 옮김 (2026-12-11)
+
+- 맡긴 일: 쿠버네티스 배포와 로컬 k3s 검증.
+- 틀린 내용: 워커를 읽기 전용 루트로 돌리자 matplotlib·Fontconfig가 "쓸 수 있는 캐시 폴더가 없다"는 경고를 냈다. 경고를 없애려고 `XDG_CACHE_HOME=/tmp/.cache`를 더했다. rtmlib은 `TORCH_HOME`이 없으면 `XDG_CACHE_HOME/rtmlib`에서 모델을 찾는다. 그대로 두면 이미지에 넣어 둔 모델(`~/.cache/rtmlib`)을 못 보고 실행 중에 내려받으려 하고, NetworkPolicy가 인터넷을 막아 모든 작업이 실패했을 것이다. 환경 변수가 다른 라이브러리에 주는 영향을 보지 않았다.
+- 알아챈 방법: 커밋 전에 바꾼 내용을 다시 보다가 rtmlib의 `tools/file.py`에서 모델 경로를 정하는 코드를 읽었다.
+- 고친 방법: `XDG_CACHE_HOME`을 빼고 matplotlib 전용인 `MPLCONFIGDIR=/tmp/matplotlib`만 남겼다. 매니페스트에 그 이유를 주석으로 적었다. 다시 올린 워커 로그에서 모델을 `/home/app/.cache/rtmlib/hub/checkpoints/`에서 읽는 것을 확인했다. Fontconfig 경고는 동작에 영향이 없어 남겨 두고 README '알려진 한계'에 적었다.
+
+### 21. API 자동 확장이 JVM 시작 때의 CPU 급증에 반응해 연달아 늘어남 (2026-12-11)
+
+- 맡긴 일: 쿠버네티스 배포.
+- 틀린 내용: API HPA를 CPU 70%(요청량 250m 기준)로만 두고 늘리는 속도는 기본값으로 뒀다. Spring Boot는 뜰 때와 JIT 컴파일 동안 CPU를 요청량의 몇 배로 쓴다. 로컬 k3s에서 HPA가 이 급증을 보고 1 → 3개로 늘렸고, 새로 뜬 파드가 또 CPU를 써서 메모리 4GB 시험 노드가 바닥났다(API 서버 TLS 시간 초과, DB 파드 재시작). 노드가 작은 시험 환경이라 더 크게 드러났지만, 4GB 앱 노드에서도 같은 일이 생길 수 있다.
+- 알아챈 방법: 로컬 k3s에서 `kubectl get hpa`와 파드 수, 노드가 느려진 시점을 맞춰 봄.
+- 고친 방법: HPA에 `behavior.scaleUp`(2분 동안 계속 높을 때만, 1분에 1개씩)과 `scaleDown`(5분 관찰)을 더했다. 로컬에 다시 적용해 값이 들어간 것을 확인했다. 부하 시험(4.1)에서 실제로 늘어나는 시간을 잰다.
+
+### 22. 정책 시험 도우미가 필드를 지우지 못해 시험 3개가 실패함 (2026-12-11)
+
+- 맡긴 일: 쿠버네티스 매니페스트 정책(conftest)과 단위 시험.
+- 틀린 내용: 정상 컨테이너에서 설정 하나를 뺀 입력을 만들 때 `object.union`으로 `securityContext`·`resources`를 덮어썼다. 이 함수는 중첩된 객체를 합치기만 하고 지우지는 않아서, 빼려던 `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, 메모리·CPU 값이 그대로 남았다. 정책이 막아야 할 입력이 정상 입력과 같아져 권한 상승·capabilities·자원 시험 3개가 실패했다.
+- 알아챈 방법: `conftest verify` 결과.
+- 고친 방법: `json.patch`로 그 키의 값을 통째로 바꾸는 `set_field` 도우미를 만들어 시험 입력을 다시 만들었다. 15개 모두 통과했다.

@@ -1,0 +1,57 @@
+# 입구: k3s에 들어 있는 Traefik이 443(websecure)에서 TLS를 끝내고 경로로 나눈다(SPEC 5장 그림).
+#   /api/  → ski-api       요청 수 제한(429)을 건다
+#   /ski/  → SeaweedFS S3  만료 URL로 영상을 올리고 결과를 받는다. Host를 그대로 넘겨야 서명이 맞는다(Traefik 기본값)
+#   /      → ski-web       화면
+# 인증서는 아직 Traefik 기본 자체 서명 인증서다(도메인이 없다).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: api-ratelimit
+spec:
+  rateLimit:
+    # 가상 라우터 LB와 학교 VPN이 출발지 주소를 바꿔서 IP별 제한은 뜻이 없다(SPEC 7장).
+    # 그래서 호스트 기준 = API 전체 상한으로 둔다. 값은 부하 시험(k6)으로 다시 정한다
+    sourceCriterion:
+      requestHost: true
+    average: 50
+    period: 1s
+    burst: 100
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ski-api
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.middlewares: ski-api-ratelimit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service: { name: ski-api, port: { name: http } }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ski-web
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /ski/
+            pathType: Prefix
+            backend:
+              service: { name: seaweedfs-s3, port: { number: 8333 } }
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: ski-web, port: { name: http } }

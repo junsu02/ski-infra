@@ -1,0 +1,53 @@
+# 시나리오 S2 v2: 워커 수를 '밀린 작업 수'로 정한다(SPEC 5.1 워커 확장). 이 규칙을 적용하면 KEDA가 만든 HPA가
+# base의 replicas(2개 고정)를 대신한다. 지우면 다시 2개 고정으로 돌아간다(kubectl apply -k config/k8s/base).
+#
+# 세는 것: 대기(queued) + 30분 안에 시작한 처리 중(running) 작업.
+#  - 처리 중을 세야 분석 중인 워커를 줄이지 않는다. 줄일 때 처리 중인 파드가 골라지더라도
+#    워커가 종료 신호에 하던 작업을 끝내고 멈춘다(유예 900초).
+#  - v1에는 리스가 없어 워커가 죽으면 그 작업이 running으로 남는다(S1). 30분으로 잘라 그런 작업이
+#    워커를 영영 붙잡지 않게 한다.
+# 상한 = 워커 노드 수(노드마다 1개). 비용 가드이기도 하다. 노드를 늘릴 때(terraform worker_count) 같이 올린다.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: ski-db
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: ski-db-app
+      key: password
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: ski-worker
+spec:
+  scaleTargetRef:
+    name: ski-worker
+  minReplicaCount: 0 # 밤·비시즌에는 0대(SPEC 2순위 비용). 첫 작업은 워커가 뜨는 시간만큼 늦다
+  maxReplicaCount: 2
+  pollingInterval: 15
+  cooldownPeriod: 300 # 마지막 작업이 끝나고 5분 뒤 0대로
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 120
+          policies:
+            - { type: Pods, value: 1, periodSeconds: 60 }
+  triggers:
+    - type: postgresql
+      metadata:
+        host: ski-db-rw.ski.svc.cluster.local
+        port: "5432"
+        userName: ski
+        dbName: ski
+        sslmode: require
+        query: >-
+          SELECT count(*) FROM jobs
+          WHERE status = 'queued'
+             OR (status = 'running' AND started_at > now() - interval '30 minutes')
+        targetQueryValue: "1" # 워커 1개가 작업 1개
+        activationTargetQueryValue: "0"
+      authenticationRef:
+        name: ski-db

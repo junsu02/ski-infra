@@ -65,6 +65,31 @@
 | k3s (노드에 cloud-init으로 설치. Traefik·flannel·containerd·CoreDNS·local-path-provisioner·ServiceLB를 함께 넣는다) | v1.36.7+k3s1 | Apache-2.0 (같이 들어가는 Traefik은 MIT, 나머지는 Apache-2.0) | https://github.com/k3s-io/k3s |
 | Ubuntu 24.04 (Solid Cloud 템플릿 `Ubuntu_24.04`) | 24.04 | 패키지마다 각자 (Canonical 이미지) | https://ubuntu.com |
 
+## 클러스터 (`config/k8s`)
+
+라이선스는 각 GitHub 저장소의 LICENSE로 확인했다(2026-12-11, `gh api repos/<저장소>/license`). 차트와 이미지는 수정 없이 값 파일만 넣어 쓴다.
+
+| 이름 | 버전 | 라이선스 | 출처 |
+|---|---|---|---|
+| CloudNativePG (오퍼레이터·Helm 차트 `cnpg/cloudnative-pg`) | 오퍼레이터 1.31.0, 차트 0.30.0 | Apache-2.0 | https://github.com/cloudnative-pg/cloudnative-pg, https://github.com/cloudnative-pg/charts |
+| PostgreSQL 이미지 (`ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie`) | 18.7 | PostgreSQL License (이미지 빌드 파일은 Apache-2.0, 데비안 패키지는 각자) | https://github.com/cloudnative-pg/postgres-containers |
+| KEDA (Helm 차트 `kedacore/keda`) | 2.21.1 | Apache-2.0 | https://github.com/kedacore/keda, https://github.com/kedacore/charts |
+| SeaweedFS Helm 차트 (`seaweedfs/seaweedfs`, 이미지는 위 표의 4.56) | 4.56.0 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs/tree/master/k8s/charts/seaweedfs |
+| Traefik (k3s 내장 차트 40.1.8, 설정만 덧씌움) | 3.7.19 | MIT | https://github.com/traefik/traefik |
+
+## CI (`.github/workflows/images.yml`, 커밋 SHA로 고정)
+
+| 이름 | 버전 | 라이선스 | 출처 |
+|---|---|---|---|
+| actions/checkout | 7.0.1 | MIT | https://github.com/actions/checkout |
+| actions/setup-java | 6.3.0 | MIT | https://github.com/actions/setup-java |
+| actions/setup-python | 7.1.0 | MIT | https://github.com/actions/setup-python |
+| docker/setup-buildx-action | 4.4.1 | Apache-2.0 | https://github.com/docker/setup-buildx-action |
+| docker/login-action | 4.8.0 | Apache-2.0 | https://github.com/docker/login-action |
+| docker/metadata-action | 6.2.0 | Apache-2.0 | https://github.com/docker/metadata-action |
+| docker/build-push-action | 7.4.0 | Apache-2.0 | https://github.com/docker/build-push-action |
+| Trivy 이미지 (`aquasec/trivy:0.76.2`) | 0.76.2 | Apache-2.0 | https://github.com/aquasecurity/trivy |
+
 ## 개발·검증 도구 (배포물에 넣지 않음)
 
 | 이름 | 버전 | 라이선스 | 출처 |
@@ -77,5 +102,12 @@
 | Gitleaks | 8.30.1 | MIT | https://github.com/gitleaks/gitleaks |
 | k6 | 2.4.0 | AGPL-3.0 (수정 없이 부하 도구로 사용) | https://github.com/grafana/k6 |
 | Helm | 4.3.2 | Apache-2.0 | https://github.com/helm/helm |
+| kubectl (kustomize 내장) | 1.34.1 | Apache-2.0 | https://github.com/kubernetes/kubectl, https://github.com/kubernetes-sigs/kustomize |
+| kubeconform (`ghcr.io/yannh/kubeconform` Docker 이미지) | 0.8.0 | Apache-2.0 | https://github.com/yannh/kubeconform |
+| CRDs-catalog (kubeconform이 Traefik CRD 스키마를 내려받는 곳) | main | MIT | https://github.com/datreeio/CRDs-catalog |
+| kube-linter (`stackrox/kube-linter` Docker 이미지) | 0.8.3 | Apache-2.0 | https://github.com/stackrox/kube-linter |
+| ShellCheck (`koalaman/shellcheck` Docker 이미지) | 0.11.0 | GPL-3.0 (검사 도구로 실행만 함) | https://github.com/koalaman/shellcheck |
+| actionlint (`rhysd/actionlint` Docker 이미지) | 1.7.7 | MIT | https://github.com/rhysd/actionlint |
+| k3s Docker 이미지 (`rancher/k3s`, 로컬 검증용 임시 클러스터) | v1.36.7-k3s1 | Apache-2.0 | https://github.com/k3s-io/k3s |
 | diagrams (구성도, `docs/architecture`) | 0.25.1 | MIT (아이콘은 각 프로젝트의 로고·아이콘) | https://github.com/mingrammer/diagrams |
 | Graphviz | 16.1.2 | EPL-1.0 | https://graphviz.org |

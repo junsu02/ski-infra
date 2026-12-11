@@ -1,0 +1,109 @@
+# 웹 화면(정적 파일, nginx). 앱 노드마다 1개씩 3개. 상태가 없다.
+# 클러스터에서는 ingress가 /api/·/ski/를 바로 나눠 보내므로 web은 화면만 준다.
+# web의 /api/·/ski/ 프록시(로컬 compose용)도 클러스터 안 주소로 맞춰 두어, web만 포트 포워딩해도 화면이 돈다.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ski-web
+  labels:
+    app.kubernetes.io/name: ski-web
+spec:
+  replicas: 3
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ski-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ski-web
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr-pull
+      nodeSelector:
+        role: app
+      affinity: # 노드마다 하나씩(되도록). 아래 topologySpreadConstraints가 치우침을 1개 안으로 강제한다
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: ski-web
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ski-web
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10101 # 노드 사용자와 겹치지 않는 높은 UID. 그룹은 이미지의 nginx(101)라 정적 파일을 읽는다
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: ghcr.io/junsu02/ski-infra-web
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            # nginx resolver는 resolv.conf의 search 도메인을 쓰지 않아 전체 이름을 준다
+            - { name: WEB_API_UPSTREAM, value: ski-api.ski.svc.cluster.local:8080 }
+            - { name: WEB_S3_UPSTREAM, value: seaweedfs-s3.ski.svc.cluster.local:8333 }
+            - { name: WEB_S3_BUCKET, value: ski }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 64Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp } # pid·임시 파일
+            - { name: conf, mountPath: /etc/nginx/conf.d } # 시작할 때 템플릿을 채워 여기에 쓴다
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+        - name: conf
+          emptyDir: { sizeLimit: 1Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ski-web
+  labels:
+    app.kubernetes.io/name: ski-web
+spec:
+  selector:
+    app.kubernetes.io/name: ski-web
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ski-web
+spec:
+  # 준비되지 않은(망가진) 파드는 예산과 상관없이 내보낼 수 있게 한다. 그런 파드가 노드 비우기(drain)를 막지 않게
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ski-web

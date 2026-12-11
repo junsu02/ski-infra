@@ -54,7 +54,13 @@ docker compose stop                # 멈추기 (데이터까지 지우려면 doc
 
 ### 클러스터 (Solid Cloud)
 
-작성 예정 (D2~D3).
+1. 인프라: `terraform/README.md` (네트워크·가상 라우터·k3s 노드 5대, apply는 사람이)
+2. 이미지: git 태그(`v0.1.0`)를 push하면 GitHub Actions가 테스트 → amd64 빌드 → trivy 검사 → GHCR에 올린다(`.github/workflows/images.yml`)
+3. 배포: `config/k8s/README.md`의 설치 순서(오퍼레이터 → 시크릿 → DB·앱 → SeaweedFS → 버킷). 적용 전 `scripts/k8s-check.sh`로 매니페스트를 검사한다
+
+```bash
+INSECURE=1 scripts/e2e.sh <영상.mp4> https://<서비스 주소>   # 자체 서명 인증서라 검증을 끈다
+```
 
 ## 폴더
 
@@ -62,8 +68,9 @@ docker compose stop                # 멈추기 (데이터까지 지우려면 doc
 |---|---|
 | `terraform/` | 인프라 코드, 정책(`policy/`) |
 | `app/` | `web/`(화면, 정적 HTML·JS + nginx 입구), `api/`(Spring Boot), `worker/`(Python, 분석 파이프라인은 ski-ai에서 복사) |
-| `config/` | k3s·Helm 값·매니페스트, `local/`(compose용 SeaweedFS 스크립트) |
-| `scripts/` | `dev-env.sh`(로컬 .env), `e2e.sh`(한 건 처리 시간 측정), `detect-path-stats.py`(작업별 검출 경로·재검색 횟수) |
+| `config/` | `k8s/`(클러스터 매니페스트·Helm 값·정책, 설치 순서), `local/`(compose용 SeaweedFS 스크립트) |
+| `scripts/` | `dev-env.sh`(로컬 .env), `e2e.sh`(한 건 처리 시간 측정), `detect-path-stats.py`(작업별 검출 경로·재검색 횟수), `tf-check.sh`·`k8s-check.sh`(배포 전 정적 검사), `k8s-secrets.sh`(클러스터 시크릿 만들기, 사람이 실행) |
+| `.github/workflows/` | 이미지 빌드·검사·업로드 |
 | `tests/` | 부하 테스트(k6)와 측정 결과 |
 | `scenarios/` | 시나리오별 타임라인·로그·포스트모템 |
 | `evidence/` | 캡처 |

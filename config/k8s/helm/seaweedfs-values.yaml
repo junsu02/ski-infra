@@ -1,0 +1,110 @@
+# SeaweedFS 객체 저장소 (차트 seaweedfs/seaweedfs 4.56.0 = 이미지 chrislusf/seaweedfs:4.56, 로컬 compose와 같다)
+#   helm upgrade --install seaweedfs seaweedfs/seaweedfs --version 4.56.0 -n ski -f config/k8s/helm/seaweedfs-values.yaml
+#
+# 구성 (앱 노드 3대, SPEC 5.2 SPOF 점검)
+#   master ×3   raft 과반(2/3)이라 1대가 죽어도 볼륨 배정이 돈다
+#   volume ×3   기본 복제 001 = 같은 랙의 다른 서버에 1벌 더. 3대라서 1대가 죽어도 2벌 쓰기가 된다
+#   filer ×2    파일 목록(메타데이터)은 CloudNativePG의 seaweedfs DB에 둔다 → filer 자체는 상태가 없다.
+#               S3 게이트웨이(8333)를 filer 안에서 같이 띄운다
+# 네임스페이스 ski는 Pod Security restricted라 모든 파드를 비루트·권한 상승 없음·읽기 전용 루트로 돌린다.
+
+global:
+  seaweedfs:
+    # 차트 기본값은 클러스터 전체 파드 삭제 권한(ClusterRole)을 만든다(마스터 이전용 임시 방편).
+    # 쓰지 않으므로 끄고, API 토큰도 파드에 넣지 않는다
+    createClusterRole: false
+    automountServiceAccountToken: false
+    loggingLevel: 1
+
+master:
+  replicas: 3
+  # 볼륨 하나의 최대 크기. 루트 디스크가 20GB라 작게 나눠 노드마다 개수로 상한을 건다(아래 volume.dataDirs)
+  volumeSizeLimitMB: 256
+  defaultReplication: "001"
+  data:
+    type: persistentVolumeClaim
+    size: 1Gi
+    storageClass: local-path
+  logs:
+    type: emptyDir
+  nodeSelector: |
+    role: app
+  extraEnvironmentVars:
+    # 새 볼륨을 한 번에 몇 개 만들지(master.toml [master.volume_growth]). 기본값(2벌 복제 6개)이면
+    # 컬렉션 하나가 노드당 볼륨 자리를 다 써서 30일 보존(videos/) 볼륨을 못 만든다
+    WEED_MASTER_VOLUME_GROWTH_COPY_1: "2"
+    WEED_MASTER_VOLUME_GROWTH_COPY_2: "2"
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  podSecurityContext: &podsec
+    enabled: true
+    runAsNonRoot: true
+    # 이미지의 seaweed 사용자(1000) 대신 노드 사용자와 겹치지 않는 높은 UID로 돈다(2026-12-11 Docker로 확인:
+    # 데이터 폴더는 fsGroup으로 쓸 수 있고, 차트가 entrypoint를 거치지 않고 weed를 바로 실행한다)
+    runAsUser: 10000
+    runAsGroup: 10000
+    fsGroup: 10000
+    seccompProfile: { type: RuntimeDefault }
+  containerSecurityContext: &ctrsec
+    enabled: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities: { drop: [ALL] }
+
+volume:
+  replicas: 3
+  dataDirs:
+    - name: data1
+      type: persistentVolumeClaim
+      size: 6Gi # local-path는 크기를 강제하지 않는다. 실제 상한은 maxVolumes × volumeSizeLimitMB = 4GB
+      storageClass: local-path
+      maxVolumes: 16
+  # 디스크 여유가 15% 밑이면 쓰기를 멈춘다. kubelet이 디스크 부족으로 파드를 쫓아내기 전에 멈추게 한다
+  minFreeSpacePercent: 15
+  # 볼륨 크기 변경 훅은 kubectl 이미지와 RBAC이 필요하다. local-path는 크기 변경이 없어 끈다
+  resizeHook:
+    enabled: false
+  nodeSelector: |
+    role: app
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  podSecurityContext: *podsec
+  containerSecurityContext: *ctrsec
+
+filer:
+  replicas: 2
+  defaultReplicaPlacement: "001"
+  data:
+    type: emptyDir
+  logs:
+    type: emptyDir
+  nodeSelector: |
+    role: app
+  extraEnvironmentVars:
+    WEED_LEVELDB2_ENABLED: "false"
+    WEED_POSTGRES2_ENABLED: "true"
+    WEED_POSTGRES2_HOSTNAME: ski-db-rw # CloudNativePG가 만드는 주(primary) 서비스. 전환되면 새 주를 가리킨다
+    WEED_POSTGRES2_PORT: "5432"
+    WEED_POSTGRES2_DATABASE: seaweedfs
+    WEED_POSTGRES2_SSLMODE: require
+    # S3 목록이 바이트 순서로 정렬되도록 이름 열을 C 정렬로 만든다(기본 정렬이면 filer가 느린 정렬로 대신한다고 경고)
+    WEED_POSTGRES2_CREATETABLE: 'CREATE TABLE IF NOT EXISTS "%s" (dirhash BIGINT, name VARCHAR(65535) COLLATE "C", directory VARCHAR(65535), meta bytea, PRIMARY KEY (dirhash, name));'
+    WEED_POSTGRES2_CONNECTION_MAX_OPEN: "20"
+  secretExtraEnvironmentVars:
+    # CloudNativePG가 만들고 관리하는 seaweedfs 역할의 비밀번호(config/k8s/base/db.yaml의 DatabaseRole)
+    WEED_POSTGRES2_USERNAME:
+      secretKeyRef: { name: ski-db-seaweedfs-password, key: username }
+    WEED_POSTGRES2_PASSWORD:
+      secretKeyRef: { name: ski-db-seaweedfs-password, key: password }
+  s3:
+    enabled: true
+    enableAuth: true
+    # 앱 계정(ski 버킷 읽기·쓰기·목록만). scripts/k8s-secrets.sh가 만든다
+    existingConfigSecret: ski-s3-config
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  podSecurityContext: *podsec
+  containerSecurityContext: *ctrsec

@@ -1,0 +1,32 @@
+# k3s에 들어 있는 Traefik(입구)의 설정을 덧씌운다(k3s HelmChartConfig, 차트 traefik 40.1.8 = Traefik 3.7.19).
+#   kubectl apply -f config/k8s/system/traefik-config.yaml
+# k3s 기본값은 Traefik 1개라, 그 파드가 있던 노드가 죽으면 파드가 옮겨 갈 때까지(기본 5분) 입구 전체가 멈춘다(SPEC 5.2).
+# 앱 노드 2대에 하나씩 두고 PDB로 노드 비우기 때도 1개는 남긴다. 가상 라우터 LB가 보내는 각 앱 노드의
+# ServiceLB(443)는 어느 노드의 Traefik으로든 넘긴다.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    deployment:
+      replicas: 2
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
+    nodeSelector:
+      role: app
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+            topologyKey: kubernetes.io/hostname
+    resources:
+      requests:
+        cpu: 100m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

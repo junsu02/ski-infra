@@ -1,0 +1,26 @@
+# kubectl apply -k config/k8s/base   (사람이 kubectl diff -k로 바뀔 내용을 본 뒤에)
+# 순서와 준비물은 config/k8s/README.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ski
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: ski
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - db.yaml
+  - api.yaml
+  - web.yaml
+  - worker.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+# 이미지 태그는 git 태그(v0.1.0 → 0.1.0)로 GitHub Actions가 만든다(.github/workflows/images.yml).
+# 새 버전을 배포할 때는 여기 newTag만 바꾼다
+images:
+  - name: ghcr.io/junsu02/ski-infra-api
+    newTag: "0.1.0"
+  - name: ghcr.io/junsu02/ski-infra-web
+    newTag: "0.1.0"
+  - name: ghcr.io/junsu02/ski-infra-worker
+    newTag: "0.1.0"

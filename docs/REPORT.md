@@ -28,7 +28,31 @@
 ### 4.1 Terraform 구성 [3.3]
 ### 4.2 재현 방법과 destroy → apply 기록 [3.2]
 ### 4.3 정적 분석 결과와 조치 [5.2]
+
+(초안, 2026-12-11) Terraform 결과는 `terraform/README.md` '검사 결과'에 있다. 쿠버네티스는 `scripts/k8s-check.sh`가 우리 매니페스트와 값 파일을 넣어 렌더링한 Helm 차트 3개를 함께 검사한다.
+
+| 검사 | 결과 | 조치 |
+|---|---|---|
+| kubeconform 0.8.0 (strict, 고정한 차트의 CRD로 만든 스키마) | 90개 중 73개 통과, 0건 실패(CRD 정의 17개는 건너뜀) | 공개 스키마 모음이 CloudNativePG 1.31보다 오래돼 새 필드를 틀렸다고 해서, 고정한 차트의 CRD에서 스키마를 만든다(`scripts/crd2schema.py`) |
+| kube-linter 0.8.3 (기본 규칙) | 처음 5건 → 0건 | api·web에 anti-affinity, PDB 3개에 `unhealthyPodEvictionPolicy: AlwaysAllow` |
+| trivy config 0.76.2 (HIGH 이상 실패) | 0건 | |
+| checkov 3.4.14 (kubernetes) | 처음 28건 실패 → 611 통과·0 실패, 4개 규칙 건너뜀 | SeaweedFS에 CPU 상한, UID를 10000 이상으로(web 10101, SeaweedFS·Job 10000; 읽기 전용 루트에서 동작을 컨테이너로 먼저 확인) |
+| trivy image (CI, CRITICAL이면 실패) | api 0건, worker는 새 빌드에서 고쳐진 ffmpeg, web 5건 예외 | 아래 '수용한 위험' |
+
+건너뛴 checkov 규칙(`config/k8s/.checkov.yaml`)
+
+| 규칙 | 내용 | 건너뛴 이유 |
+|---|---|---|
+| CKV_K8S_15 | 이미지 pull 정책 Always | 이미지는 버전 태그로 고정하고 새 버전은 새 태그로 낸다. Always면 레지스트리가 멈출 때 노드에 이미지가 있어도 재시작이 실패한다 |
+| CKV_K8S_43 | 이미지 다이제스트 고정 | 태그 고정과 CI trivy 검사로 대신한다. 개선 과제 |
+| CKV_K8S_35 | 시크릿을 파일로 | 앱이 설정을 환경 변수로 받는다. 매니페스트에는 Secret 참조만 있다 |
+| CKV_K8S_38 | 파드의 토큰 자동 마운트 | SeaweedFS 차트는 서비스 계정에서 끈다. 우리 매니페스트는 파드에서 끄고 conftest가 확인한다 |
+
+수용한 위험: web 이미지(nginx 1.30.6 비루트 알파인)의 CRITICAL 5건은 메일 프록시·HTTP/2·HTTP/3와 brotli 라이브러리에 있다. web은 클러스터 안에서 HTTP/1.1로 정적 파일만 주고 이 기능들을 켜지 않으며, brotli는 nginx가 쓰지 않는다. 고친 비루트 이미지가 아직 없어 2027-01-31까지 예외로 두고(`.trivyignore.yaml`, 기한이 지나면 CI가 다시 실패), 나오면 올린다.
+
 ### 4.4 Policy as Code [5.3]
+
+(초안) 정책은 두 벌이다. Terraform 정책(`terraform/policy`)은 `terraform show -json`에, 쿠버네티스 정책(`config/k8s/policy/k8s.rego`)은 렌더링한 매니페스트에 conftest로 건다. 쿠버네티스 정책은 저장소의 Secret 매니페스트, root 실행·권한 상승·privileged·capabilities 남김, 메모리 상한·CPU 요청 없음, `latest`·태그 없는 이미지, 호스트 네트워크·PID·IPC·hostPath, NodePort·LoadBalancer 서비스, TLS 없는 Ingress, Pod Security `restricted`가 아닌 네임스페이스를 막는다. 규칙마다 일부러 어긴 입력이 걸리는지 보는 단위 시험이 15개다. 렌더링 결과 546건 중 경고 3건(SeaweedFS StatefulSet의 토큰 자동 마운트, 서비스 계정에서 끔)이다. CI 파이프라인은 테스트 → 빌드 → trivy 검사를 통과한 이미지만 GHCR에 올린다.
 ### 4.5 서비스 동작 확인 [3.1]
 
 ## 5. 측정 결과

@@ -1,0 +1,8 @@
+# CloudNativePG 오퍼레이터 (차트 cnpg/cloudnative-pg 0.30.0 = 오퍼레이터 1.31.0)
+#   helm upgrade --install cnpg cnpg/cloudnative-pg --version 0.30.0 -n cnpg-system --create-namespace -f config/k8s/helm/cnpg-values.yaml
+# DB 클러스터 자체는 config/k8s/base/db.yaml에 있다. 오퍼레이터는 앱 노드에만 둔다(워커 노드는 taint).
+nodeSelector:
+  role: app
+resources:
+  requests: { cpu: 50m, memory: 100Mi }
+  limits: { memory: 256Mi }

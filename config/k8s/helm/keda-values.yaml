@@ -1,0 +1,16 @@
+# KEDA (차트 kedacore/keda 2.21.1)
+#   helm upgrade --install keda kedacore/keda --version 2.21.1 -n keda --create-namespace -f config/k8s/helm/keda-values.yaml
+# 워커 확장 규칙(ScaledObject)은 config/k8s/keda/에 따로 둔다. 시나리오 S2의 전(워커 2대 고정)·후(KEDA)를 나눠 재려고.
+# 앱 노드 메모리가 4GB라 기본값(파드마다 상한 1000Mi)을 줄인다.
+nodeSelector:
+  role: app
+resources:
+  operator:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  metricServer:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  webhooks:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 200m, memory: 128Mi }

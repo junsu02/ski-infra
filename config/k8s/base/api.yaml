@@ -1,0 +1,148 @@
+# API (Spring Boot). 업로드 URL 발급·작업 접수·상태 조회. 상태가 없어 CPU로 2~4개까지 늘린다.
+# 스키마는 API가 뜰 때 Flyway가 만든다(워커보다 먼저 떠야 한다).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ski-api
+  labels:
+    app.kubernetes.io/name: ski-api
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ski-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ski-api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - name: ghcr-pull # 비공개 GHCR. 없으면 익명으로 받는다(공개 패키지일 때)
+      nodeSelector:
+        role: app
+      affinity: # 노드마다 하나씩(되도록). 아래 topologySpreadConstraints가 치우침을 1개 안으로 강제한다
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: ski-api
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor # 죽은 노드(NotReady taint)는 셈에서 빼서 다른 노드로 옮겨 갈 수 있게 한다
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ski-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # 이미지의 app 사용자
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: ghcr.io/junsu02/ski-infra-api
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - name: DATABASE_JDBC_URL
+              value: jdbc:postgresql://ski-db-rw:5432/ski
+            - name: DATABASE_USER
+              valueFrom: { secretKeyRef: { name: ski-db-app, key: username } }
+            - name: DATABASE_PASSWORD
+              valueFrom: { secretKeyRef: { name: ski-db-app, key: password } }
+            - name: S3_ENDPOINT
+              value: http://seaweedfs-s3:8333
+            # 브라우저에 주는 만료 URL의 주소. 서명에 Host가 들어가서 브라우저가 실제로 여는 주소여야 한다
+            - name: S3_PUBLIC_ENDPOINT
+              valueFrom: { configMapKeyRef: { name: ski-site, key: public-url } }
+            - name: S3_BUCKET
+              value: ski
+            - name: S3_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: ski-s3-app, key: access-key } }
+            - name: S3_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: ski-s3-app, key: secret-key } }
+          startupProbe: # Flyway 이전과 JVM 시작에 시간이 걸린다(최대 150초)
+            httpGet: { path: /livez, port: http }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /livez, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop: # 엔드포인트에서 빠질 시간을 준 뒤 종료(진행 중 요청을 끊지 않는다)
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "1", memory: 768Mi } # 힙은 MaxRAMPercentage=75(Dockerfile) → 약 576MB
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp } # 내장 Tomcat 작업 폴더
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ski-api
+  labels:
+    app.kubernetes.io/name: ski-api
+spec:
+  selector:
+    app.kubernetes.io/name: ski-api
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ski-api
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ski-api }
+  minReplicas: 2
+  maxReplicas: 4 # 앱 노드 3대의 메모리 여유로 정한 상한
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }
+  behavior:
+    scaleUp:
+      # JVM이 뜰 때 CPU가 요청량(250m)의 몇 배로 튄다. 바로 늘리면 새 파드가 또 튀어 연달아 늘어난다
+      # (2026-12-11 로컬 k3s에서 1→3개로 늘며 메모리가 바닥남). 2분 동안 계속 높을 때만 1개씩 늘린다
+      stabilizationWindowSeconds: 120
+      policies:
+        - { type: Pods, value: 1, periodSeconds: 60 }
+    scaleDown:
+      stabilizationWindowSeconds: 300
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ski-api
+spec:
+  # 준비되지 않은(망가진) 파드는 예산과 상관없이 내보낼 수 있게 한다. 그런 파드가 노드 비우기(drain)를 막지 않게
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ski-api
