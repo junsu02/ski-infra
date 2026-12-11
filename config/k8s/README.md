@@ -26,8 +26,9 @@ Terraform이 만든 k3s 클러스터(앱 노드 3 + 워커 노드 2) 위에 서�
 | `base/` | kustomize: 네임스페이스, DB, api·web·worker, ingress, NetworkPolicy, PDB, HPA |
 | `keda/` | 워커 확장 규칙(ScaledObject). 시나리오 S2의 전·후를 나눠 재려고 따로 둔다 |
 | `jobs/storage-init.yaml` | 버킷 `ski`와 `videos/` 30일 보존(로컬 `config/local/seaweedfs-init.sh`와 같은 일) |
-| `helm/` | 차트 값: CloudNativePG·KEDA 오퍼레이터, SeaweedFS |
+| `helm/` | 차트 값: CloudNativePG·KEDA 오퍼레이터, SeaweedFS, kube-prometheus-stack(관측) |
 | `system/traefik-config.yaml` | k3s 내장 Traefik 설정 덧씌우기(2개·PDB·앱 노드) |
+| `monitoring/` | 관측: 네임스페이스, PodMonitor(api·worker·DB·Traefik), 알림 규칙(SLO 기준), Grafana 대시보드 |
 | `policy/` | conftest 정책(Policy as Code)과 단위 시험 |
 | `.kube-linter.yaml`, `.checkov.yaml` | 정적 분석 설정. 건너뛰는 규칙은 이유와 함께 |
 
@@ -122,6 +123,27 @@ export KUBECONFIG=~/.kube/ski-infra.yaml
     ```
 
     되돌리기: `kubectl delete -k config/k8s/keda` 후 `kubectl apply -k config/k8s/base`(워커 2개 고정).
+
+11. 관측(Prometheus·Grafana·Alertmanager, kube-prometheus-stack 96.0.0)
+
+    ```bash
+    helm repo add prometheus-community https://prometheus-community.github.io/helm-charts && helm repo update prometheus-community
+    kubectl apply -f config/k8s/monitoring/namespace.yaml
+    scripts/k8s-secrets.sh                      # Grafana 관리자 비밀번호(무작위, monitoring/grafana-admin)만 새로 만든다
+    helm upgrade --install kps prometheus-community/kube-prometheus-stack --version 96.0.0 -n monitoring -f config/k8s/helm/monitoring-values.yaml --wait --timeout 10m
+    kubectl apply -k config/k8s/monitoring      # 우리 앱 PodMonitor·알림 규칙·대시보드
+    kubectl apply -k config/k8s/base            # Prometheus → api·worker·DB 지표 길(NetworkPolicy allow-prometheus)
+    ```
+
+    Grafana는 밖에 열지 않는다. VPN에 붙은 내 Mac에서만 port-forward로 본다.
+
+    ```bash
+    kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 --decode | pbcopy   # 비밀번호를 클립보드로(화면에 안 찍힘)
+    kubectl -n monitoring port-forward svc/kps-grafana 3000:80
+    open http://localhost:3000                  # admin / 붙여넣기 → 대시보드 'ski 서비스 한눈에'
+    ```
+
+    `config/k8s/monitoring/dashboard.yaml`은 `scripts/make-dashboard.py`가 만든다. 네임스페이스 monitoring만 Pod Security가 privileged다(node-exporter가 노드 지표를 읽는다, 정책의 유일한 예외).
 
 새 이미지 배포: 태그를 새로 push하고(`v0.2.0`) `base/kustomization.yaml`의 `newTag`만 바꾼 뒤 6단계의 diff·apply.
 

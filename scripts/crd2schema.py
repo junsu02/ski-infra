@@ -14,6 +14,13 @@ import sys
 import yaml
 
 
+class Loader(yaml.SafeLoader):
+    """CRD 설명문의 '=' 한 글자가 YAML 1.1의 value 태그로 읽혀 safe_load가 멈추는 것을 막는다(kube-prometheus-stack CRD)."""
+
+
+Loader.add_constructor("tag:yaml.org,2002:value", lambda loader, node: loader.construct_scalar(node))
+
+
 def strict(node):
     if isinstance(node, dict):
         if (node.get('type') == 'object' and 'properties' in node
@@ -33,7 +40,7 @@ def main() -> None:
     n = 0
     for path in files:
         with open(path, encoding='utf-8') as f:
-            for doc in yaml.safe_load_all(f):
+            for doc in yaml.load_all(f, Loader=Loader):
                 if not doc or doc.get('kind') != 'CustomResourceDefinition':
                     continue
                 spec = doc['spec']

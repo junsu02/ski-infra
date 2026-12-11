@@ -92,6 +92,14 @@ test_namespace_pss if {
 	count(deny) == 0 with input as {"kind": "Namespace", "metadata": {"name": "ski", "labels": {"pod-security.kubernetes.io/enforce": "restricted"}}}
 }
 
+test_monitoring_psa_exception if {
+	labels := {"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/warn": "restricted"}
+	reason := {"ski-infra/psa-reason": "node-exporter"}
+	count(deny) == 0 with input as {"kind": "Namespace", "metadata": {"name": "monitoring", "labels": labels, "annotations": reason}}
+	count(deny) == 1 with input as {"kind": "Namespace", "metadata": {"name": "monitoring", "labels": labels}}
+	count(deny) == 1 with input as {"kind": "Namespace", "metadata": {"name": "ski", "labels": labels, "annotations": reason}}
+}
+
 test_token_warned if {
 	d := json.patch(deployment(good_container, {}), [{"op": "remove", "path": "/spec/template/spec/automountServiceAccountToken"}])
 	count(warn) == 1 with input as d

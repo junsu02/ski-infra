@@ -4,14 +4,18 @@
 #  - 앱 계정 ski와 비밀번호는 오퍼레이터가 만들어 Secret ski-db-app에 둔다(username·password·uri 등).
 #    사람이 비밀번호를 만들거나 저장소에 둘 일이 없다.
 #  - SeaweedFS filer의 파일 목록은 같은 클러스터의 seaweedfs DB에 둔다. 계정을 앱과 나눈다.
-# 백업(barman-cloud)과 복구 시험은 측정 단계에서 더한다.
+#  - 백업: barman-cloud로 기본 백업(매일)과 WAL을 SeaweedFS(s3://ski/db-backup)에 보낸다. WAL은 늦어도 60초마다
+#    잘라 보낸다(archive_timeout) = RPO 1분 이하(SPEC 3장). 복원 시험은 tests/backup/.
+#    barman-cloud 도구가 든 system 이미지를 쓴다(minimal 이미지에는 없다). CNPG 1.31에서 내장 barmanObjectStore는
+#    지원 중단 예고 상태라 다음에는 Barman Cloud 플러그인(cert-manager 필요)으로 옮긴다(리포트 한계).
+#  - 백업이 같은 클러스터의 SeaweedFS에 있어 클러스터 전체를 잃으면 백업도 잃는다. 운영이라면 다른 리전·다른 저장소로 보낸다.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: ski-db
 spec:
   instances: 2
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie # 로컬 compose와 같은 18.7
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie # 로컬 compose와 같은 18.7, barman-cloud 포함
   primaryUpdateStrategy: unsupervised
   bootstrap:
     initdb:
@@ -33,6 +37,19 @@ spec:
     parameters:
       shared_buffers: 128MB
       max_connections: "100"
+      archive_timeout: 60s # 쓰기가 적어도 WAL을 60초마다 보낸다(RPO)
+  backup:
+    retentionPolicy: 7d
+    barmanObjectStore:
+      destinationPath: s3://ski/db-backup
+      endpointURL: http://seaweedfs-s3:8333
+      s3Credentials:
+        accessKeyId: { name: ski-s3-app, key: access-key }
+        secretAccessKey: { name: ski-s3-app, key: secret-key }
+      wal:
+        compression: gzip
+      data:
+        compression: gzip
 ---
 # filer 전용 역할. 비밀번호는 오퍼레이터가 만들어 Secret ski-db-seaweedfs-password에 둔다
 apiVersion: postgresql.cnpg.io/v1
@@ -62,3 +79,15 @@ spec:
     connect:
       - name: public
         type: revoke
+---
+# 매일 03:00(UTC) 기본 백업. 만들 때 한 번 바로 뜬다
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: ski-db-daily
+spec:
+  schedule: "0 0 3 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: ski-db

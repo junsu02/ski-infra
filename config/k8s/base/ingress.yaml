@@ -10,7 +10,10 @@ metadata:
 spec:
   rateLimit:
     # 가상 라우터 LB와 학교 VPN이 출발지 주소를 바꿔서 IP별 제한은 뜻이 없다(SPEC 7장).
-    # 그래서 호스트 기준 = API 전체 상한으로 둔다. 값은 부하 시험(k6)으로 다시 정한다
+    # 그래서 호스트 기준 = API 전체 상한으로 둔다.
+    # 제한은 Traefik 파드마다 따로 센다(공유 저장소 없음). Traefik이 2개라 실제 상한은 초당 약 100건이다
+    # (2026-12-11 k6: 초당 90건 429 0건, 130건·200건에서 초당 약 110건만 통과, tests/load/README.md).
+    # S2 예상 조회량(초당 75건)을 받고 API 2개가 CPU 30%로 버티는 범위라 값은 그대로 둔다. Traefik 수를 바꾸면 함께 본다
     sourceCriterion:
       requestHost: true
     average: 50

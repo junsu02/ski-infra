@@ -1,0 +1,12 @@
+# 관측 네임스페이스. node-exporter가 노드 지표(CPU·메모리·디스크)를 읽으려면 호스트 네트워크·PID·경로가 필요해서
+# Pod Security를 privileged로 둔다(정책 config/k8s/policy 9번의 유일한 예외). restricted 위반은 경고·감사로 남긴다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
+  annotations:
+    ski-infra/psa-reason: "prometheus-node-exporter needs hostNetwork, hostPID and hostPath to read node metrics"

@@ -1,0 +1,8 @@
+# 관측: 우리 앱 수집 규칙(PodMonitor), 알림 규칙, 대시보드. kube-prometheus-stack(Helm)을 먼저 설치한다(CRD).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - podmonitors.yaml
+  - rules.yaml
+  - dashboard.yaml

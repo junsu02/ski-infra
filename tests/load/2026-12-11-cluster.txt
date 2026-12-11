@@ -1,0 +1,748 @@
+== 17:43:31
+ski-api   Deployment/ski-api   cpu: 1%/70%   2     4     2     3h10m
+ski-api-84fc98567c-9ngz8   26m   245Mi   
+ski-api-84fc98567c-w7b52   23m   236Mi   
+ski-db-1   18m   128Mi   
+ski-db-2   10m   76Mi    
+traefik-578869db57-jkc59   1m    24Mi   
+traefik-578869db57-xbttk   7m    23Mi   
+ski-32221124-app-1      126m   6%    1702Mi   43%   
+ski-32221124-app-2      126m   6%    1898Mi   48%   
+ski-32221124-app-3      141m   7%    2005Mi   51%   
+== 17:43:42
+ski-api   Deployment/ski-api   cpu: 9%/70%   2     4     2     3h10m
+ski-api-84fc98567c-9ngz8   26m   245Mi   
+ski-api-84fc98567c-w7b52   23m   236Mi   
+ski-db-1   18m   128Mi   
+ski-db-2   10m   76Mi    
+traefik-578869db57-jkc59   1m    24Mi   
+traefik-578869db57-xbttk   7m    23Mi   
+ski-32221124-app-1      126m   6%    1702Mi   43%   
+ski-32221124-app-2      126m   6%    1898Mi   48%   
+ski-32221124-app-3      141m   7%    2005Mi   51%   
+== 17:43:53
+ski-api   Deployment/ski-api   cpu: 12%/70%   2     4     2     3h10m
+ski-api-84fc98567c-9ngz8   37m   246Mi   
+ski-api-84fc98567c-w7b52   23m   236Mi   
+ski-db-1   19m   129Mi   
+ski-db-2   8m    76Mi    
+traefik-578869db57-jkc59   5m    24Mi   
+traefik-578869db57-xbttk   4m    23Mi   
+ski-32221124-app-1      116m   5%    1700Mi   43%   
+ski-32221124-app-2      169m   8%    1900Mi   48%   
+ski-32221124-app-3      146m   7%    2006Mi   51%   
+== 17:44:04
+ski-api   Deployment/ski-api   cpu: 12%/70%   2     4     2     3h10m
+ski-api-84fc98567c-9ngz8   37m   246Mi   
+ski-api-84fc98567c-w7b52   47m   237Mi   
+ski-db-1   20m   129Mi   
+ski-db-2   11m   76Mi    
+traefik-578869db57-jkc59   12m   24Mi   
+traefik-578869db57-xbttk   8m    24Mi   
+ski-32221124-app-1      169m   8%    1703Mi   43%   
+ski-32221124-app-2      133m   6%    1900Mi   48%   
+ski-32221124-app-3      160m   8%    2005Mi   51%   
+== 17:44:15
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h11m
+ski-api-84fc98567c-9ngz8   32m   246Mi   
+ski-api-84fc98567c-w7b52   22m   238Mi   
+ski-db-1   19m   131Mi   
+ski-db-2   8m    76Mi    
+traefik-578869db57-jkc59   10m   26Mi   
+traefik-578869db57-xbttk   7m    25Mi   
+ski-32221124-app-1      138m   6%    1713Mi   43%   
+ski-32221124-app-2      125m   6%    1894Mi   48%   
+ski-32221124-app-3      142m   7%    2005Mi   51%   
+== 17:44:26
+ski-api   Deployment/ski-api   cpu: 10%/70%   2     4     2     3h11m
+ski-api-84fc98567c-9ngz8   32m   246Mi   
+ski-api-84fc98567c-w7b52   22m   238Mi   
+ski-db-1   19m   131Mi   
+ski-db-2   8m    76Mi    
+traefik-578869db57-jkc59   10m   26Mi   
+traefik-578869db57-xbttk   7m    25Mi   
+ski-32221124-app-1      138m   6%    1713Mi   43%   
+ski-32221124-app-2      125m   6%    1894Mi   48%   
+ski-32221124-app-3      142m   7%    2005Mi   51%   
+== 17:44:36
+ski-api   Deployment/ski-api   cpu: 9%/70%   2     4     2     3h11m
+ski-api-84fc98567c-9ngz8   18m   247Mi   
+ski-api-84fc98567c-w7b52   28m   238Mi   
+ski-db-1   18m   129Mi   
+ski-db-2   8m    76Mi    
+traefik-578869db57-jkc59   9m    28Mi   
+traefik-578869db57-xbttk   7m    25Mi   
+ski-32221124-app-1      122m   6%    1718Mi   43%   
+ski-32221124-app-2      149m   7%    1893Mi   48%   
+ski-32221124-app-3      189m   9%    2005Mi   51%   
+== 17:44:47
+ski-api   Deployment/ski-api   cpu: 9%/70%   2     4     2     3h11m
+ski-api-84fc98567c-9ngz8   26m   247Mi   
+ski-api-84fc98567c-w7b52   19m   238Mi   
+ski-db-1   18m   129Mi   
+ski-db-2   10m   76Mi    
+traefik-578869db57-jkc59   9m    30Mi   
+traefik-578869db57-xbttk   7m    26Mi   
+ski-32221124-app-1      123m   6%    1716Mi   43%   
+ski-32221124-app-2      140m   7%    1895Mi   48%   
+ski-32221124-app-3      188m   9%    2006Mi   51%   
+== 17:44:58
+ski-api   Deployment/ski-api   cpu: 9%/70%   2     4     2     3h11m
+ski-api-84fc98567c-9ngz8   26m   247Mi   
+ski-api-84fc98567c-w7b52   19m   238Mi   
+ski-db-1   19m   129Mi   
+ski-db-2   5m    76Mi    
+traefik-578869db57-jkc59   10m   31Mi   
+traefik-578869db57-xbttk   7m    26Mi   
+ski-32221124-app-1      122m   6%    1720Mi   43%   
+ski-32221124-app-2      196m   9%    1895Mi   48%   
+ski-32221124-app-3      176m   8%    2005Mi   51%   
+== 17:45:09
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h12m
+ski-api-84fc98567c-9ngz8   42m   247Mi   
+ski-api-84fc98567c-w7b52   50m   238Mi   
+ski-db-1   19m   129Mi   
+ski-db-2   5m    76Mi    
+traefik-578869db57-jkc59   10m   31Mi   
+traefik-578869db57-xbttk   7m    26Mi   
+ski-32221124-app-1      122m   6%    1720Mi   43%   
+ski-32221124-app-2      196m   9%    1895Mi   48%   
+ski-32221124-app-3      176m   8%    2005Mi   51%   
+== 17:45:20
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h12m
+ski-api-84fc98567c-9ngz8   42m   247Mi   
+ski-api-84fc98567c-w7b52   14m   239Mi   
+ski-db-1   31m   130Mi   
+ski-db-2   18m   76Mi    
+traefik-578869db57-jkc59   7m    31Mi   
+traefik-578869db57-xbttk   8m    28Mi   
+ski-32221124-app-1      120m   6%    1717Mi   43%   
+ski-32221124-app-2      131m   6%    1900Mi   48%   
+ski-32221124-app-3      148m   7%    2007Mi   51%   
+== 17:45:31
+ski-api   Deployment/ski-api   cpu: 11%/70%   2     4     2     3h12m
+ski-api-84fc98567c-9ngz8   21m   247Mi   
+ski-api-84fc98567c-w7b52   22m   239Mi   
+ski-db-1   16m   131Mi   
+ski-db-2   7m    76Mi    
+traefik-578869db57-jkc59   6m    31Mi   
+traefik-578869db57-xbttk   9m    30Mi   
+ski-32221124-app-1      165m   8%    1720Mi   43%   
+ski-32221124-app-2      155m   7%    1900Mi   48%   
+ski-32221124-app-3      128m   6%    2007Mi   51%   
+== 17:45:42
+ski-api   Deployment/ski-api   cpu: 8%/70%   2     4     2     3h12m
+ski-api-84fc98567c-9ngz8   21m   247Mi   
+ski-api-84fc98567c-w7b52   22m   239Mi   
+ski-db-1   16m   131Mi   
+ski-db-2   7m    76Mi    
+traefik-578869db57-jkc59   6m    31Mi   
+traefik-578869db57-xbttk   12m   31Mi   
+ski-32221124-app-1      113m   5%    1717Mi   43%   
+ski-32221124-app-2      157m   7%    1914Mi   48%   
+ski-32221124-app-3      131m   6%    2007Mi   51%   
+== 17:45:54
+ski-api   Deployment/ski-api   cpu: 9%/70%   2     4     2     3h12m
+ski-api-84fc98567c-9ngz8   25m   247Mi   
+ski-api-84fc98567c-w7b52   22m   239Mi   
+ski-db-1   16m   131Mi   
+ski-db-2   10m   76Mi    
+traefik-578869db57-jkc59   6m    31Mi   
+traefik-578869db57-xbttk   12m   31Mi   
+ski-32221124-app-1      113m   5%    1717Mi   43%   
+ski-32221124-app-2      157m   7%    1914Mi   48%   
+ski-32221124-app-3      131m   6%    2007Mi   51%   
+== 17:46:04
+ski-api   Deployment/ski-api   cpu: 9%/70%   2     4     2     3h12m
+ski-api-84fc98567c-9ngz8   24m   247Mi   
+ski-api-84fc98567c-w7b52   18m   239Mi   
+ski-db-1   17m   128Mi   
+ski-db-2   7m    76Mi    
+traefik-578869db57-jkc59   6m    31Mi   
+traefik-578869db57-xbttk   9m    31Mi   
+ski-32221124-app-1      111m   5%    1721Mi   43%   
+ski-32221124-app-2      175m   8%    1914Mi   48%   
+ski-32221124-app-3      132m   6%    1998Mi   51%   
+== 17:46:16
+ski-api   Deployment/ski-api   cpu: 8%/70%   2     4     2     3h13m
+ski-api-84fc98567c-9ngz8   27m   248Mi   
+ski-api-84fc98567c-w7b52   27m   239Mi   
+ski-db-1   21m   130Mi   
+ski-db-2   9m    76Mi    
+traefik-578869db57-jkc59   7m    31Mi   
+traefik-578869db57-xbttk   9m    31Mi   
+ski-32221124-app-1      116m   5%    1718Mi   43%   
+ski-32221124-app-2      151m   7%    1917Mi   48%   
+ski-32221124-app-3      157m   7%    2000Mi   51%   
+== 17:46:26
+ski-api   Deployment/ski-api   cpu: 10%/70%   2     4     2     3h13m
+ski-api-84fc98567c-9ngz8   27m   248Mi   
+ski-api-84fc98567c-w7b52   27m   239Mi   
+ski-db-1   21m   130Mi   
+ski-db-2   9m    76Mi    
+traefik-578869db57-jkc59   7m    31Mi   
+traefik-578869db57-xbttk   9m    31Mi   
+ski-32221124-app-1      116m   5%    1718Mi   43%   
+ski-32221124-app-2      151m   7%    1917Mi   48%   
+ski-32221124-app-3      157m   7%    2000Mi   51%   
+== 17:46:37
+ski-api   Deployment/ski-api   cpu: 6%/70%   2     4     2     3h13m
+ski-api-84fc98567c-9ngz8   15m   248Mi   
+ski-api-84fc98567c-w7b52   16m   239Mi   
+ski-db-1   18m   130Mi   
+ski-db-2   7m    76Mi    
+traefik-578869db57-jkc59   8m    31Mi   
+traefik-578869db57-xbttk   9m    31Mi   
+ski-32221124-app-1      130m   6%    1722Mi   43%   
+ski-32221124-app-2      158m   7%    1914Mi   48%   
+ski-32221124-app-3      144m   7%    2000Mi   51%   
+== 17:46:48
+ski-api   Deployment/ski-api   cpu: 6%/70%   2     4     2     3h13m
+ski-api-84fc98567c-9ngz8   29m   248Mi   
+ski-api-84fc98567c-w7b52   34m   239Mi   
+ski-db-1   22m   130Mi   
+ski-db-2   12m   76Mi    
+traefik-578869db57-jkc59   17m   31Mi   
+traefik-578869db57-xbttk   13m   32Mi   
+ski-32221124-app-1      137m   6%    1722Mi   44%   
+ski-32221124-app-2      138m   6%    1918Mi   48%   
+ski-32221124-app-3      148m   7%    2001Mi   51%   
+== 17:46:59
+ski-api   Deployment/ski-api   cpu: 12%/70%   2     4     2     3h13m
+ski-api-84fc98567c-9ngz8   47m   248Mi   
+ski-api-84fc98567c-w7b52   34m   239Mi   
+ski-db-1   22m   132Mi   
+ski-db-2   9m    76Mi    
+traefik-578869db57-jkc59   19m   32Mi   
+traefik-578869db57-xbttk   17m   32Mi   
+ski-32221124-app-1      132m   6%    1722Mi   43%   
+ski-32221124-app-2      188m   9%    1877Mi   47%   
+ski-32221124-app-3      218m   10%   2002Mi   51%   
+== 17:47:10
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h14m
+ski-api-84fc98567c-9ngz8   47m   248Mi   
+ski-api-84fc98567c-w7b52   34m   239Mi   
+ski-db-1   22m   132Mi   
+ski-db-2   9m    76Mi    
+traefik-578869db57-jkc59   19m   32Mi   
+traefik-578869db57-xbttk   17m   32Mi   
+ski-32221124-app-1      132m   6%    1722Mi   43%   
+ski-32221124-app-2      188m   9%    1877Mi   47%   
+ski-32221124-app-3      218m   10%   2002Mi   51%   
+== 17:47:20
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h14m
+ski-api-84fc98567c-9ngz8   61m   249Mi   
+ski-api-84fc98567c-w7b52   60m   240Mi   
+ski-db-1   27m   132Mi   
+ski-db-2   9m    76Mi    
+traefik-578869db57-jkc59   20m   33Mi   
+traefik-578869db57-xbttk   17m   33Mi   
+ski-32221124-app-1      161m   8%    1721Mi   43%   
+ski-32221124-app-2      176m   8%    1880Mi   48%   
+ski-32221124-app-3      180m   9%    2002Mi   51%   
+== 17:47:31
+ski-api   Deployment/ski-api   cpu: 24%/70%   2     4     2     3h14m
+ski-api-84fc98567c-9ngz8   84m   249Mi   
+ski-api-84fc98567c-w7b52   60m   240Mi   
+ski-db-1   24m   132Mi   
+ski-db-2   8m    76Mi    
+traefik-578869db57-jkc59   20m   33Mi   
+traefik-578869db57-xbttk   18m   35Mi   
+ski-32221124-app-1      126m   6%    1723Mi   44%   
+ski-32221124-app-2      199m   9%    1880Mi   48%   
+ski-32221124-app-3      202m   10%   2002Mi   51%   
+== 17:47:42
+ski-api   Deployment/ski-api   cpu: 28%/70%   2     4     2     3h14m
+ski-api-84fc98567c-9ngz8   84m   249Mi   
+ski-api-84fc98567c-w7b52   60m   240Mi   
+ski-db-1   24m   132Mi   
+ski-db-2   8m    76Mi    
+traefik-578869db57-jkc59   20m   33Mi   
+traefik-578869db57-xbttk   18m   35Mi   
+ski-32221124-app-1      126m   6%    1723Mi   44%   
+ski-32221124-app-2      199m   9%    1880Mi   48%   
+ski-32221124-app-3      202m   10%   2002Mi   51%   
+== 17:47:53
+ski-api   Deployment/ski-api   cpu: 35%/70%   2     4     2     3h14m
+ski-api-84fc98567c-9ngz8   103m   249Mi   
+ski-api-84fc98567c-w7b52   76m    240Mi   
+ski-db-1   23m   132Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   20m   35Mi   
+traefik-578869db57-xbttk   18m   35Mi   
+ski-32221124-app-1      126m   6%    1722Mi   43%   
+ski-32221124-app-2      219m   10%   1885Mi   48%   
+ski-32221124-app-3      185m   9%    2002Mi   51%   
+== 17:48:04
+ski-api   Deployment/ski-api   cpu: 35%/70%   2     4     2     3h14m
+ski-api-84fc98567c-9ngz8   85m    249Mi   
+ski-api-84fc98567c-w7b52   102m   244Mi   
+ski-db-1   29m   131Mi   
+ski-db-2   7m    77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   21m   35Mi   
+ski-32221124-app-1      124m   6%    1725Mi   44%   
+ski-32221124-app-2      276m   13%   1891Mi   48%   
+ski-32221124-app-3      217m   10%   2006Mi   51%   
+== 17:48:14
+ski-api   Deployment/ski-api   cpu: 37%/70%   2     4     2     3h15m
+ski-api-84fc98567c-9ngz8   70m   249Mi   
+ski-api-84fc98567c-w7b52   41m   244Mi   
+ski-db-1   25m   131Mi   
+ski-db-2   11m   77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   19m   35Mi   
+ski-32221124-app-1      153m   7%    1722Mi   44%   
+ski-32221124-app-2      232m   11%   1894Mi   48%   
+ski-32221124-app-3      163m   8%    2007Mi   51%   
+== 17:48:25
+ski-api   Deployment/ski-api   cpu: 22%/70%   2     4     2     3h15m
+ski-api-84fc98567c-9ngz8   70m   249Mi   
+ski-api-84fc98567c-w7b52   41m   244Mi   
+ski-db-1   25m   131Mi   
+ski-db-2   11m   77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   19m   35Mi   
+ski-32221124-app-1      153m   7%    1722Mi   44%   
+ski-32221124-app-2      232m   11%   1894Mi   48%   
+ski-32221124-app-3      163m   8%    2007Mi   51%   
+== 17:48:36
+ski-api   Deployment/ski-api   cpu: 22%/70%   2     4     2     3h15m
+ski-api-84fc98567c-9ngz8   35m   250Mi   
+ski-api-84fc98567c-w7b52   33m   244Mi   
+ski-db-1   22m   132Mi   
+ski-db-2   6m    77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   17m   35Mi   
+ski-32221124-app-1      124m   6%    1725Mi   44%   
+ski-32221124-app-2      160m   8%    1891Mi   48%   
+ski-32221124-app-3      169m   8%    2007Mi   51%   
+== 17:48:48
+ski-api   Deployment/ski-api   cpu: 13%/70%   2     4     2     3h15m
+ski-api-84fc98567c-9ngz8   29m   250Mi   
+ski-api-84fc98567c-w7b52   47m   245Mi   
+ski-db-1   23m   132Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   18m   35Mi   
+traefik-578869db57-xbttk   17m   35Mi   
+ski-32221124-app-1      126m   6%    1722Mi   44%   
+ski-32221124-app-2      163m   8%    1894Mi   48%   
+ski-32221124-app-3      154m   7%    2007Mi   51%   
+== 17:48:58
+ski-api   Deployment/ski-api   cpu: 15%/70%   2     4     2     3h15m
+ski-api-84fc98567c-9ngz8   47m   250Mi   
+ski-api-84fc98567c-w7b52   34m   245Mi   
+ski-db-1   24m   132Mi   
+ski-db-2   8m    77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   18m   35Mi   
+ski-32221124-app-1      124m   6%    1726Mi   44%   
+ski-32221124-app-2      175m   8%    1888Mi   48%   
+ski-32221124-app-3      191m   9%    2007Mi   51%   
+== 17:49:09
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h16m
+ski-api-84fc98567c-9ngz8   47m   250Mi   
+ski-api-84fc98567c-w7b52   34m   245Mi   
+ski-db-1   24m   132Mi   
+ski-db-2   8m    77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   18m   35Mi   
+ski-32221124-app-1      124m   6%    1726Mi   44%   
+ski-32221124-app-2      175m   8%    1888Mi   48%   
+ski-32221124-app-3      191m   9%    2007Mi   51%   
+== 17:49:20
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h16m
+ski-api-84fc98567c-9ngz8   47m   250Mi   
+ski-api-84fc98567c-w7b52   45m   245Mi   
+ski-db-1   23m   132Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   18m   35Mi   
+traefik-578869db57-xbttk   18m   35Mi   
+ski-32221124-app-1      141m   7%    1641Mi   41%   
+ski-32221124-app-2      148m   7%    1890Mi   48%   
+ski-32221124-app-3      142m   7%    2008Mi   51%   
+== 17:49:31
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h16m
+ski-api-84fc98567c-9ngz8   30m   250Mi   
+ski-api-84fc98567c-w7b52   40m   245Mi   
+ski-db-1   21m   132Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   17m   35Mi   
+ski-32221124-app-1      133m   6%    1649Mi   42%   
+ski-32221124-app-2      149m   7%    1888Mi   48%   
+ski-32221124-app-3      151m   7%    2006Mi   51%   
+== 17:49:42
+ski-api   Deployment/ski-api   cpu: 14%/70%   2     4     2     3h16m
+ski-api-84fc98567c-9ngz8   30m   250Mi   
+ski-api-84fc98567c-w7b52   40m   245Mi   
+ski-db-1   21m   132Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   17m   35Mi   
+ski-32221124-app-1      133m   6%    1649Mi   42%   
+ski-32221124-app-2      149m   7%    1888Mi   48%   
+ski-32221124-app-3      151m   7%    2006Mi   51%   
+== 17:49:53
+ski-api   Deployment/ski-api   cpu: 13%/70%   2     4     2     3h16m
+ski-api-84fc98567c-9ngz8   43m   250Mi   
+ski-api-84fc98567c-w7b52   24m   245Mi   
+ski-db-1   21m   130Mi   
+ski-db-2   6m    77Mi    
+traefik-578869db57-jkc59   19m   35Mi   
+traefik-578869db57-xbttk   27m   35Mi   
+ski-32221124-app-1      130m   6%    1646Mi   42%   
+ski-32221124-app-2      181m   9%    1891Mi   48%   
+ski-32221124-app-3      159m   7%    2007Mi   51%   
+== 17:50:04
+ski-api   Deployment/ski-api   cpu: 13%/70%   2     4     2     3h16m
+ski-api-84fc98567c-9ngz8   43m   250Mi   
+ski-api-84fc98567c-w7b52   40m   245Mi   
+ski-db-1   30m   132Mi   
+ski-db-2   12m   77Mi    
+traefik-578869db57-jkc59   27m   35Mi   
+traefik-578869db57-xbttk   27m   35Mi   
+ski-32221124-app-1      117m   5%    1649Mi   42%   
+ski-32221124-app-2      205m   10%   1881Mi   48%   
+ski-32221124-app-3      166m   8%    2010Mi   51%   
+== 17:50:15
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h17m
+ski-api-84fc98567c-9ngz8   55m   247Mi   
+ski-api-84fc98567c-w7b52   45m   245Mi   
+ski-db-1   36m   133Mi   
+ski-db-2   6m    77Mi    
+traefik-578869db57-jkc59   26m   36Mi   
+traefik-578869db57-xbttk   21m   35Mi   
+ski-32221124-app-1      147m   7%    1644Mi   42%   
+ski-32221124-app-2      148m   7%    1883Mi   48%   
+ski-32221124-app-3      214m   10%   2013Mi   51%   
+== 17:50:26
+ski-api   Deployment/ski-api   cpu: 20%/70%   2     4     2     3h17m
+ski-api-84fc98567c-9ngz8   55m   247Mi   
+ski-api-84fc98567c-w7b52   45m   245Mi   
+ski-db-1   36m   133Mi   
+ski-db-2   6m    77Mi    
+traefik-578869db57-jkc59   26m   36Mi   
+traefik-578869db57-xbttk   21m   35Mi   
+ski-32221124-app-1      147m   7%    1644Mi   42%   
+ski-32221124-app-2      148m   7%    1883Mi   48%   
+ski-32221124-app-3      214m   10%   2013Mi   51%   
+== 17:50:37
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h17m
+ski-api-84fc98567c-9ngz8   51m   247Mi   
+ski-api-84fc98567c-w7b52   43m   245Mi   
+ski-db-1   25m   133Mi   
+ski-db-2   15m   77Mi    
+traefik-578869db57-jkc59   28m   36Mi   
+traefik-578869db57-xbttk   24m   35Mi   
+ski-32221124-app-1      139m   6%    1647Mi   42%   
+ski-32221124-app-2      205m   10%   1881Mi   48%   
+ski-32221124-app-3      162m   8%    2015Mi   51%   
+== 17:50:48
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h17m
+ski-api-84fc98567c-9ngz8   58m   247Mi   
+ski-api-84fc98567c-w7b52   65m   246Mi   
+ski-db-1   29m   133Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   29m   37Mi   
+traefik-578869db57-xbttk   29m   35Mi   
+ski-32221124-app-1      143m   7%    1645Mi   42%   
+ski-32221124-app-2      174m   8%    1884Mi   48%   
+ski-32221124-app-3      193m   9%    2015Mi   51%   
+== 17:50:59
+ski-api   Deployment/ski-api   cpu: 24%/70%   2     4     2     3h17m
+ski-api-84fc98567c-9ngz8   70m   247Mi   
+ski-api-84fc98567c-w7b52   39m   246Mi   
+ski-db-1   25m   133Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   29m   37Mi   
+traefik-578869db57-xbttk   23m   35Mi   
+ski-32221124-app-1      160m   8%    1648Mi   42%   
+ski-32221124-app-2      202m   10%   1882Mi   48%   
+ski-32221124-app-3      159m   7%    2013Mi   51%   
+== 17:51:11
+ski-api   Deployment/ski-api   cpu: 21%/70%   2     4     2     3h18m
+ski-api-84fc98567c-9ngz8   70m   247Mi   
+ski-api-84fc98567c-w7b52   39m   246Mi   
+ski-db-1   25m   133Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   29m   37Mi   
+traefik-578869db57-xbttk   23m   35Mi   
+ski-32221124-app-1      160m   8%    1648Mi   42%   
+ski-32221124-app-2      202m   10%   1882Mi   48%   
+ski-32221124-app-3      159m   7%    2013Mi   51%   
+== 17:51:22
+ski-api   Deployment/ski-api   cpu: 14%/70%   2     4     2     3h18m
+ski-api-84fc98567c-9ngz8   35m   247Mi   
+ski-api-84fc98567c-w7b52   36m   246Mi   
+ski-db-1   29m   133Mi   
+ski-db-2   12m   77Mi    
+traefik-578869db57-jkc59   30m   37Mi   
+traefik-578869db57-xbttk   24m   35Mi   
+ski-32221124-app-1      149m   7%    1644Mi   42%   
+ski-32221124-app-2      161m   8%    1885Mi   48%   
+ski-32221124-app-3      158m   7%    2013Mi   51%   
+== 17:51:33
+ski-api   Deployment/ski-api   cpu: 14%/70%   2     4     2     3h18m
+ski-api-84fc98567c-9ngz8   40m   247Mi   
+ski-api-84fc98567c-w7b52   41m   248Mi   
+ski-db-1   26m   134Mi   
+ski-db-2   7m    77Mi    
+traefik-578869db57-jkc59   28m   37Mi   
+traefik-578869db57-xbttk   27m   35Mi   
+ski-32221124-app-1      138m   6%    1648Mi   42%   
+ski-32221124-app-2      235m   11%   1910Mi   48%   
+ski-32221124-app-3      156m   7%    2016Mi   51%   
+== 17:51:44
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h18m
+ski-api-84fc98567c-9ngz8   30m   248Mi   
+ski-api-84fc98567c-w7b52   29m   248Mi   
+ski-db-1   30m   134Mi   
+ski-db-2   11m   77Mi    
+traefik-578869db57-jkc59   28m   37Mi   
+traefik-578869db57-xbttk   28m   35Mi   
+ski-32221124-app-1      168m   8%    1659Mi   42%   
+ski-32221124-app-2      169m   8%    1914Mi   48%   
+ski-32221124-app-3      159m   7%    2016Mi   51%   
+== 17:51:57
+ski-api   Deployment/ski-api   cpu: 11%/70%   2     4     2     3h18m
+ski-api-84fc98567c-9ngz8   32m   248Mi   
+ski-api-84fc98567c-w7b52   30m   248Mi   
+ski-db-1   27m   134Mi   
+ski-db-2   8m    77Mi    
+traefik-578869db57-jkc59   27m   37Mi   
+traefik-578869db57-xbttk   24m   36Mi   
+ski-32221124-app-1      133m   6%    1662Mi   42%   
+ski-32221124-app-2      178m   8%    1912Mi   48%   
+ski-32221124-app-3      147m   7%    2017Mi   51%   
+== 17:52:10
+ski-api   Deployment/ski-api   cpu: 12%/70%   2     4     2     3h19m
+ski-api-84fc98567c-9ngz8   32m   248Mi   
+ski-api-84fc98567c-w7b52   30m   248Mi   
+ski-db-1   27m   134Mi   
+ski-db-2   8m    77Mi    
+traefik-578869db57-jkc59   27m   37Mi   
+traefik-578869db57-xbttk   24m   36Mi   
+ski-32221124-app-1      133m   6%    1662Mi   42%   
+ski-32221124-app-2      178m   8%    1912Mi   48%   
+ski-32221124-app-3      147m   7%    2017Mi   51%   
+== 17:52:21
+ski-api   Deployment/ski-api   cpu: 12%/70%   2     4     2     3h19m
+ski-api-84fc98567c-9ngz8   41m   248Mi   
+ski-api-84fc98567c-w7b52   26m   248Mi   
+ski-db-1   25m   134Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   28m   37Mi   
+traefik-578869db57-xbttk   26m   36Mi   
+ski-32221124-app-1      136m   6%    1659Mi   42%   
+ski-32221124-app-2      189m   9%    1915Mi   48%   
+ski-32221124-app-3      196m   9%    2017Mi   51%   
+== 17:52:32
+ski-api   Deployment/ski-api   cpu: 13%/70%   2     4     2     3h19m
+ski-api-84fc98567c-9ngz8   32m   248Mi   
+ski-api-84fc98567c-w7b52   32m   248Mi   
+ski-db-1   30m   134Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   28m   37Mi   
+traefik-578869db57-xbttk   29m   36Mi   
+ski-32221124-app-1      136m   6%    1662Mi   42%   
+ski-32221124-app-2      183m   9%    1912Mi   48%   
+ski-32221124-app-3      145m   7%    2018Mi   51%   
+== 17:52:43
+ski-api   Deployment/ski-api   cpu: 12%/70%   2     4     2     3h19m
+ski-api-84fc98567c-9ngz8   41m   248Mi   
+ski-api-84fc98567c-w7b52   33m   248Mi   
+ski-db-1   31m   135Mi   
+ski-db-2   9m    77Mi    
+traefik-578869db57-jkc59   36m   37Mi   
+traefik-578869db57-xbttk   34m   36Mi   
+ski-32221124-app-1      165m   8%    1660Mi   42%   
+ski-32221124-app-2      193m   9%    1913Mi   48%   
+ski-32221124-app-3      155m   7%    2019Mi   51%   
+== 17:52:54
+ski-api   Deployment/ski-api   cpu: 14%/70%   2     4     2     3h19m
+ski-api-84fc98567c-9ngz8   41m   248Mi   
+ski-api-84fc98567c-w7b52   33m   248Mi   
+ski-db-1   31m   135Mi   
+ski-db-2   9m    77Mi    
+traefik-578869db57-jkc59   36m   37Mi   
+traefik-578869db57-xbttk   34m   36Mi   
+ski-32221124-app-1      165m   8%    1660Mi   42%   
+ski-32221124-app-2      193m   9%    1913Mi   48%   
+ski-32221124-app-3      155m   7%    2019Mi   51%   
+== 17:53:05
+ski-api   Deployment/ski-api   cpu: 14%/70%   2     4     2     3h19m
+ski-api-84fc98567c-9ngz8   46m   248Mi   
+ski-api-84fc98567c-w7b52   39m   248Mi   
+ski-db-1   35m   135Mi   
+ski-db-2   11m   77Mi    
+traefik-578869db57-jkc59   43m   39Mi   
+traefik-578869db57-xbttk   36m   37Mi   
+ski-32221124-app-1      152m   7%    1665Mi   42%   
+ski-32221124-app-2      186m   9%    1914Mi   48%   
+ski-32221124-app-3      165m   8%    2019Mi   51%   
+== 17:53:16
+ski-api   Deployment/ski-api   cpu: 17%/70%   2     4     2     3h20m
+ski-api-84fc98567c-9ngz8   58m   249Mi   
+ski-api-84fc98567c-w7b52   42m   249Mi   
+ski-db-1   35m   135Mi   
+ski-db-2   13m   77Mi    
+traefik-578869db57-jkc59   40m   39Mi   
+traefik-578869db57-xbttk   37m   38Mi   
+ski-32221124-app-1      207m   10%   1684Mi   43%   
+ski-32221124-app-2      247m   12%   1904Mi   48%   
+ski-32221124-app-3      156m   7%    2019Mi   51%   
+== 17:53:27
+ski-api   Deployment/ski-api   cpu: 20%/70%   2     4     2     3h20m
+ski-api-84fc98567c-9ngz8   58m   249Mi   
+ski-api-84fc98567c-w7b52   42m   249Mi   
+ski-db-1   35m   135Mi   
+ski-db-2   13m   77Mi    
+traefik-578869db57-jkc59   40m   39Mi   
+traefik-578869db57-xbttk   37m   38Mi   
+ski-32221124-app-1      159m   7%    1688Mi   43%   
+ski-32221124-app-2      198m   9%    1903Mi   48%   
+ski-32221124-app-3      164m   8%    2019Mi   51%   
+== 17:53:38
+ski-api   Deployment/ski-api   cpu: 20%/70%   2     4     2     3h20m
+ski-api-84fc98567c-9ngz8   58m   249Mi   
+ski-api-84fc98567c-w7b52   44m   249Mi   
+ski-db-1   34m   135Mi   
+ski-db-2   11m   77Mi    
+traefik-578869db57-jkc59   40m   39Mi   
+traefik-578869db57-xbttk   37m   38Mi   
+ski-32221124-app-1      159m   7%    1688Mi   43%   
+ski-32221124-app-2      198m   9%    1903Mi   48%   
+ski-32221124-app-3      164m   8%    2019Mi   51%   
+== 17:53:49
+ski-api   Deployment/ski-api   cpu: 20%/70%   2     4     2     3h20m
+ski-api-84fc98567c-9ngz8   44m   249Mi   
+ski-api-84fc98567c-w7b52   38m   249Mi   
+ski-db-1   34m   136Mi   
+ski-db-2   9m    77Mi    
+traefik-578869db57-jkc59   41m   40Mi   
+traefik-578869db57-xbttk   43m   39Mi   
+ski-32221124-app-1      148m   7%    1686Mi   43%   
+ski-32221124-app-2      202m   10%   1905Mi   48%   
+ski-32221124-app-3      158m   7%    2020Mi   51%   
+== 17:54:00
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h20m
+ski-api-84fc98567c-9ngz8   45m   249Mi   
+ski-api-84fc98567c-w7b52   49m   249Mi   
+ski-db-1   36m   136Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   42m   40Mi   
+traefik-578869db57-xbttk   36m   39Mi   
+ski-32221124-app-1      146m   7%    1688Mi   43%   
+ski-32221124-app-2      201m   10%   1904Mi   48%   
+ski-32221124-app-3      176m   8%    2020Mi   51%   
+== 17:54:11
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h21m
+ski-api-84fc98567c-9ngz8   45m   249Mi   
+ski-api-84fc98567c-w7b52   49m   249Mi   
+ski-db-1   36m   136Mi   
+ski-db-2   10m   77Mi    
+traefik-578869db57-jkc59   42m   40Mi   
+traefik-578869db57-xbttk   36m   39Mi   
+ski-32221124-app-1      146m   7%    1688Mi   43%   
+ski-32221124-app-2      201m   10%   1904Mi   48%   
+ski-32221124-app-3      176m   8%    2020Mi   51%   
+== 17:54:22
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h21m
+ski-api-84fc98567c-9ngz8   53m   249Mi   
+ski-api-84fc98567c-w7b52   42m   249Mi   
+ski-db-1   41m   136Mi   
+ski-db-2   10m   78Mi    
+traefik-578869db57-jkc59   42m   40Mi   
+traefik-578869db57-xbttk   35m   39Mi   
+ski-32221124-app-1      147m   7%    1686Mi   43%   
+ski-32221124-app-2      226m   11%   1898Mi   48%   
+ski-32221124-app-3      260m   13%   2021Mi   51%   
+== 17:54:33
+ski-api   Deployment/ski-api   cpu: 19%/70%   2     4     2     3h21m
+ski-api-84fc98567c-9ngz8   34m   249Mi   
+ski-api-84fc98567c-w7b52   48m   249Mi   
+ski-db-1   34m   136Mi   
+ski-db-2   10m   78Mi    
+traefik-578869db57-jkc59   43m   40Mi   
+traefik-578869db57-xbttk   35m   39Mi   
+ski-32221124-app-1      146m   7%    1699Mi   43%   
+ski-32221124-app-2      192m   9%    1898Mi   48%   
+ski-32221124-app-3      175m   8%    2020Mi   51%   
+== 17:54:43
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h21m
+ski-api-84fc98567c-9ngz8   42m   249Mi   
+ski-api-84fc98567c-w7b52   42m   249Mi   
+ski-db-1   38m   136Mi   
+ski-db-2   10m   78Mi    
+traefik-578869db57-jkc59   44m   40Mi   
+traefik-578869db57-xbttk   38m   39Mi   
+ski-32221124-app-1      193m   9%    1697Mi   43%   
+ski-32221124-app-2      208m   10%   1899Mi   48%   
+ski-32221124-app-3      241m   12%   2020Mi   51%   
+== 17:54:54
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h21m
+ski-api-84fc98567c-9ngz8   42m   249Mi   
+ski-api-84fc98567c-w7b52   42m   249Mi   
+ski-db-1   38m   136Mi   
+ski-db-2   10m   78Mi    
+traefik-578869db57-jkc59   44m   40Mi   
+traefik-578869db57-xbttk   38m   39Mi   
+ski-32221124-app-1      193m   9%    1697Mi   43%   
+ski-32221124-app-2      208m   10%   1899Mi   48%   
+ski-32221124-app-3      241m   12%   2020Mi   51%   
+== 17:55:05
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h21m
+ski-api-84fc98567c-9ngz8   29m   249Mi   
+ski-api-84fc98567c-w7b52   61m   249Mi   
+ski-db-1   32m   136Mi   
+ski-db-2   12m   78Mi    
+traefik-578869db57-jkc59   44m   40Mi   
+traefik-578869db57-xbttk   37m   39Mi   
+ski-32221124-app-1      151m   7%    1700Mi   43%   
+ski-32221124-app-2      177m   8%    1897Mi   48%   
+ski-32221124-app-3      187m   9%    2022Mi   51%   
+== 17:55:15
+ski-api   Deployment/ski-api   cpu: 18%/70%   2     4     2     3h22m
+ski-api-84fc98567c-9ngz8   41m   250Mi   
+ski-api-84fc98567c-w7b52   39m   250Mi   
+ski-db-1   44m   136Mi   
+ski-db-2   18m   78Mi    
+traefik-578869db57-jkc59   38m   40Mi   
+traefik-578869db57-xbttk   37m   39Mi   
+ski-32221124-app-1      155m   7%    1697Mi   43%   
+ski-32221124-app-2      247m   12%   1895Mi   48%   
+ski-32221124-app-3      178m   8%    2023Mi   51%   
+== 17:55:26
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h22m
+ski-api-84fc98567c-9ngz8   41m   250Mi   
+ski-api-84fc98567c-w7b52   39m   250Mi   
+ski-db-1   44m   136Mi   
+ski-db-2   18m   78Mi    
+traefik-578869db57-jkc59   38m   40Mi   
+traefik-578869db57-xbttk   37m   39Mi   
+ski-32221124-app-1      155m   7%    1697Mi   43%   
+ski-32221124-app-2      247m   12%   1895Mi   48%   
+ski-32221124-app-3      178m   8%    2023Mi   51%   
+== 17:55:37
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h22m
+ski-api-84fc98567c-9ngz8   44m   250Mi   
+ski-api-84fc98567c-w7b52   39m   250Mi   
+ski-db-1   43m   136Mi   
+ski-db-2   14m   78Mi    
+traefik-578869db57-jkc59   40m   40Mi   
+traefik-578869db57-xbttk   38m   39Mi   
+ski-32221124-app-1      144m   7%    1699Mi   43%   
+ski-32221124-app-2      189m   9%    1895Mi   48%   
+ski-32221124-app-3      171m   8%    2022Mi   51%   
+== 17:55:48
+ski-api   Deployment/ski-api   cpu: 16%/70%   2     4     2     3h22m
+ski-api-84fc98567c-9ngz8   19m   250Mi   
+ski-api-84fc98567c-w7b52   28m   250Mi   
+ski-db-1   22m   136Mi   
+ski-db-2   8m    78Mi    
+traefik-578869db57-jkc59   35m   40Mi   
+traefik-578869db57-xbttk   26m   39Mi   
+ski-32221124-app-1      150m   7%    1680Mi   42%   
+ski-32221124-app-2      162m   8%    1896Mi   48%   
+ski-32221124-app-3      153m   7%    2022Mi   51%   

@@ -110,11 +110,22 @@ deny contains msg if {
 	msg := sprintf("%s: TLS(router.tls: \"true\")가 없다", [obj])
 }
 
-# 9. 서비스 네임스페이스는 Pod Security restricted로 집행한다
+# 9. 서비스 네임스페이스는 Pod Security restricted로 집행한다.
+#    예외는 monitoring 하나: node-exporter가 노드 지표를 읽으려면 호스트 네트워크·PID·경로가 필요하다.
+#    예외 네임스페이스도 이유(주석 ski-infra/psa-reason)를 적고 restricted 위반을 경고로 남겨야 한다.
 deny contains msg if {
 	input.kind == "Namespace"
-	not input.metadata.labels["pod-security.kubernetes.io/enforce"] == "restricted"
-	msg := sprintf("%s: pod-security.kubernetes.io/enforce가 restricted가 아니다", [obj])
+	not psa_ok
+	msg := sprintf("%s: pod-security.kubernetes.io/enforce가 restricted가 아니다(예외는 monitoring + 이유 + warn restricted)", [obj])
+}
+
+psa_ok if input.metadata.labels["pod-security.kubernetes.io/enforce"] == "restricted"
+
+psa_ok if {
+	input.metadata.name == "monitoring"
+	input.metadata.labels["pod-security.kubernetes.io/enforce"] == "privileged"
+	input.metadata.labels["pod-security.kubernetes.io/warn"] == "restricted"
+	input.metadata.annotations["ski-infra/psa-reason"] != ""
 }
 
 # 10. 쿠버네티스 API를 쓰지 않는 파드는 API 토큰을 받지 않는다(경고)

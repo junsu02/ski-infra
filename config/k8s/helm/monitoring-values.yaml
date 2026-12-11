@@ -1,0 +1,85 @@
+# kube-prometheus-stack 96.0.0 (Prometheus Operator v0.95.2, Grafana 13.4.0) 값. 관측(SPEC 5.3).
+#   kubectl apply -f config/k8s/monitoring/namespace.yaml
+#   scripts/k8s-secrets.sh                       # Grafana 관리자 비밀번호(monitoring/grafana-admin)
+#   helm upgrade --install kps prometheus-community/kube-prometheus-stack --version 96.0.0 \
+#     -n monitoring -f config/k8s/helm/monitoring-values.yaml --wait --timeout 10m
+#   kubectl apply -k config/k8s/monitoring       # 우리 앱 수집 규칙·알림 규칙·대시보드
+# Grafana는 밖에 열지 않는다. kubectl port-forward로 VPN 안에서만 본다(config/k8s/README.md).
+# 앱 노드 메모리(4GB)가 빠듯해서 보관 기간을 짧게, 상한을 작게 둔다.
+
+# k3s는 etcd·컨트롤러·스케줄러·kube-proxy를 한 프로세스에 넣고 지표 포트를 밖에 열지 않는다.
+# 켜 두면 늘 '수집 실패'로 보여서 끈다(규칙도 함께).
+kubeEtcd: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false
+    windows: false
+
+prometheusOperator:
+  nodeSelector: { role: app }
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 256Mi }
+
+prometheus:
+  prometheusSpec:
+    nodeSelector: { role: app }
+    # 차트 기본은 차트가 만든 규칙·수집 대상만 본다. 우리 PodMonitor·규칙(config/k8s/monitoring)도 보게 한다
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    scrapeInterval: 15s
+    retention: 7d
+    retentionSize: 3GB
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { cpu: "1", memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 4Gi }
+
+alertmanager:
+  alertmanagerSpec:
+    nodeSelector: { role: app }
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { cpu: 100m, memory: 128Mi }
+
+grafana:
+  nodeSelector: { role: app }
+  admin:
+    existingSecret: grafana-admin # scripts/k8s-secrets.sh가 무작위로 만든다
+  persistence: { enabled: false } # 대시보드는 ConfigMap으로 넣는다(다시 만들어도 같다)
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+  sidecar:
+    dashboards:
+      searchNamespace: ALL # monitoring 밖의 대시보드 ConfigMap도 읽는다
+  grafana.ini:
+    analytics: { check_for_updates: false, reporting_enabled: false }
+    users: { allow_sign_up: false }
+    auth.anonymous: { enabled: false }
+
+kube-state-metrics:
+  nodeSelector: { role: app }
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 192Mi }
+
+prometheus-node-exporter:
+  # 노드마다(워커 포함) 하나. 워커 노드 taint를 견디도록 기본 toleration(NoSchedule Exists)을 그대로 쓴다
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { cpu: 200m, memory: 64Mi }

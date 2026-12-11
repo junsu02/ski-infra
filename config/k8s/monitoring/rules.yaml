@@ -1,0 +1,60 @@
+# 알림 규칙(Alertmanager로 간다). 기준은 SPEC 3장 수치 목표.
+# Traefik의 서비스 이름은 <네임스페이스>-<서비스>-<포트>@kubernetes 꼴이다(예: ski-ski-api-http@kubernetes).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ski
+  namespace: monitoring
+spec:
+  groups:
+    - name: ski-acceptance
+      rules:
+        # 접수 지연 SLO: 입구에서 잰 API p95 300ms
+        - alert: SkiApiSlow
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~"ski-ski-api-.*"}[5m]))) > 0.3
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "API p95가 300ms를 넘는다(SLO 접수 지연)"
+        # 접수 가용성 SLO 99.9%: 5xx가 1%를 넘으면 오류 예산을 빠르게 쓴다. 429(요청 수 제한)는 따로 본다
+        - alert: SkiApiErrors
+          expr: |
+            sum(rate(traefik_service_requests_total{service=~"ski-ski-api-.*", code=~"5.."}[5m]))
+              / sum(rate(traefik_service_requests_total{service=~"ski-ski-api-.*"}[5m])) > 0.01
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "API 5xx 비율이 1%를 넘는다(SLO 접수 가용성)"
+        - alert: SkiApiRateLimited
+          expr: sum(rate(traefik_service_requests_total{service=~"ski-ski-api-.*", code="429"}[5m])) > 1
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "입구 요청 수 제한(429)에 걸리는 요청이 초당 1건을 넘는다"
+    - name: ski-analysis
+      rules:
+        # 리포트 시간 SLO(피크 p95 15분)를 지키려면 대기열이 오래 쌓이면 안 된다. 워커 3개 × 15분 ≈ 25건
+        - alert: SkiQueueBacklog
+          expr: max(ski_jobs{status="queued"}) > 25
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "대기 작업이 25건을 넘는다(워커를 늘려야 한다)"
+        - alert: SkiJobsWaitingNoWorker
+          expr: |
+            max(ski_jobs{status="queued"}) > 0
+              unless on() (count(up{namespace="ski", pod=~"ski-worker-.*"} == 1) > 0)
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: "대기 작업이 있는데 살아 있는 워커가 없다"
+    - name: ski-data
+      rules:
+        # DB RPO 목표 1분
+        - alert: SkiDbReplicationLag
+          expr: max(cnpg_pg_replication_lag{namespace="ski"}) > 60
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "DB 복제 지연이 60초를 넘는다(RPO 목표)"

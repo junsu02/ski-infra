@@ -9,6 +9,7 @@
 #   Secret ski-s3-config    seaweedfs_s3_config: 위 키로 만든 SeaweedFS 계정 설정(ski 버킷 읽기·쓰기·목록만)
 #   Secret ski-llm          api-key: 학교 LLM 키. LLM_API_KEY가 있을 때만(없으면 코치 단계를 건너뛴다)
 #   Secret ghcr-pull        GHCR 이미지 받기. GHCR_USER·GHCR_TOKEN(read:packages)이 있을 때만(패키지가 비공개일 때 필요)
+#   Secret grafana-admin    (네임스페이스 monitoring) Grafana 관리자 계정. 네임스페이스가 있을 때만, 비밀번호는 무작위
 # DB 계정(ski-db-app, ski-db-seaweedfs-password)은 CloudNativePG가 만든다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -84,4 +85,17 @@ elif [[ -n ${GHCR_USER:-} && -n ${GHCR_TOKEN:-} ]]; then
   echo "Secret ghcr-pull: 만들었다"
 else
   echo "Secret ghcr-pull: GHCR_USER·GHCR_TOKEN이 없어 건너뛴다(공개 패키지면 필요 없다)"
+fi
+# 5. Grafana 관리자 계정(관측, 네임스페이스 monitoring이 있을 때만). 비밀번호는 무작위로 만들고 화면에 찍지 않는다.
+#    로그인할 때: kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 --decode | pbcopy
+if ! kubectl get namespace monitoring >/dev/null 2>&1; then
+  echo "Secret grafana-admin: 네임스페이스 monitoring이 없어 건너뛴다"
+elif kubectl -n monitoring get secret grafana-admin >/dev/null 2>&1; then
+  echo "Secret grafana-admin: 이미 있다"
+else
+  printf 'admin' > "$TMP/admin-user"
+  openssl rand -base64 24 | tr -d '\n/+=' > "$TMP/admin-password"
+  kubectl -n monitoring create secret generic grafana-admin --from-file="$TMP/admin-user" \
+    --from-file="$TMP/admin-password" --dry-run=client -o yaml | apply
+  echo "Secret grafana-admin: 만들었다"
 fi

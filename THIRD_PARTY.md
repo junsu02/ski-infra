@@ -76,6 +76,13 @@
 | KEDA (Helm 차트 `kedacore/keda`) | 2.21.1 | Apache-2.0 | https://github.com/kedacore/keda, https://github.com/kedacore/charts |
 | SeaweedFS Helm 차트 (`seaweedfs/seaweedfs`, 이미지는 위 표의 4.56) | 4.56.0 | Apache-2.0 | https://github.com/seaweedfs/seaweedfs/tree/master/k8s/charts/seaweedfs |
 | Traefik (k3s 내장 차트 40.1.8, 설정만 덧씌움) | 3.7.19 | MIT | https://github.com/traefik/traefik |
+| kube-prometheus-stack (Helm 차트, 관측) | 96.0.0 | Apache-2.0 | https://github.com/prometheus-community/helm-charts |
+| Prometheus Operator | v0.95.2 | Apache-2.0 | https://github.com/prometheus-operator/prometheus-operator |
+| Prometheus (`quay.io/prometheus/prometheus`) | v3.16.0 | Apache-2.0 | https://github.com/prometheus/prometheus |
+| Alertmanager | v0.35.1 | Apache-2.0 | https://github.com/prometheus/alertmanager |
+| node-exporter | 1.13.1 | Apache-2.0 | https://github.com/prometheus/node_exporter |
+| kube-state-metrics | 2.21.0 | Apache-2.0 | https://github.com/kubernetes/kube-state-metrics |
+| Grafana | 13.4.0 | AGPL-3.0 (수정 없이 내부 관측 화면으로만 쓴다. 밖에 서비스로 제공하지 않음) | https://github.com/grafana/grafana |
 
 ## CI (`.github/workflows/images.yml`, 커밋 SHA로 고정)
 

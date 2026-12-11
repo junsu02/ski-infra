@@ -6,7 +6,7 @@
 - 1·2번은 C4 표기(사람·시스템·컨테이너 상자, 상자마다 [종류: 기술]과 하는 일, 화살표마다 무엇을·어떻게)를 따른다.
   diagrams.c4 모듈은 설명을 영문 폭으로 줄바꿈해서 한글이 넘치므로 같은 모양을 여기서 만든다.
 - 3번은 쿠버네티스·오픈소스 아이콘으로 실제로 어디에 무엇이 놓이는지 그린다.
-- 아직 코드에 없는 것은 점선으로 그린다(Valkey).
+- 아직 코드에 없는 것은 점선으로 그린다.
 """
 from __future__ import annotations
 
@@ -125,8 +125,6 @@ def container():
                      shape='cylinder', width='3.0', height='1.5')
             s3 = box('객체 저장소', '데이터베이스: SeaweedFS (S3 호환)', '원본·결과 영상, 리포트,\n포즈 중간 결과(pose.npz)',
                      shape='cylinder', width='3.2', height='1.5')
-            cache = box('Valkey', '캐시 · 아직 코드에 없음', '진행·리포트 조회 캐시', shape='cylinder', planned=True,
-                        height='1.5')
         llm = box('학교 SOLID LLM', '외부 시스템', '코치 한마디 문장', color=EXTERNAL)
 
         skier >> rel('화면을 연다', 'HTTPS · /') >> web
@@ -135,7 +133,6 @@ def container():
         skier >> rel('영상 올리기·결과 받기', 'HTTPS · /ski · 만료 URL') >> s3
         api >> rel('작업 등록·조회', 'SQL') >> db
         api >> rel('URL 서명, 결과 확인', 'S3 API') >> s3
-        api >> rel('조회 캐시', 'RESP', planned=True) >> cache
         worker >> rel('대기 작업 가져가기,\n상태 갱신', 'SQL · SKIP LOCKED') >> db
         worker >> rel('영상 받기, 결과 올리기', 'S3 API') >> s3
         worker >> rel('점수 요약 → 코치 문장', 'HTTPS · 숫자만') >> llm
@@ -166,7 +163,6 @@ def deployment():
                     with group('데이터', style='dashed', color=GRAY, fontsize='12', bgcolor='white'):
                         db = Postgresql('PostgreSQL 주·복제\nCloudNativePG · 작업 대기열')
                         s3 = Storage('SeaweedFS\n영상 2벌 복제')
-                        cache = STS('Valkey (계획)\n조회 캐시')  # Valkey 아이콘이 없어 StatefulSet으로 그린다
                     with group('운영', style='dashed', color=GRAY, fontsize='12', bgcolor='white'):
                         mon = Prometheus('Prometheus · Grafana\n지표 · 알림')
                         keda = HPA('KEDA\n대기 작업 수로 조절')
@@ -184,7 +180,6 @@ def deployment():
         ing >> Edge(label='/ski 만료 URL') >> s3
         api >> db
         api >> s3
-        api >> Edge(style='dashed') >> cache
         keda >> Edge(label='대기 수 조회', style='dashed') >> db
         keda >> Edge(label='0 ↔ N', color='#D35400', fontcolor='#D35400') >> worker
         worker >> Edge(label='작업 가져가기') >> db

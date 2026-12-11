@@ -19,7 +19,11 @@
 실패 문구(jobs.error)는 화면에 그대로 보인다. 사용자가 영상을 바꿔서 고칠 수 있는 실패(UserError)는 고치는 방법을,
 그 밖의 오류는 예외 이름과 내용을 적는다. 지표 worker_jobs_total의 reason 라벨로 둘을 나눠 센다.
 
-v1에는 리스가 없다. 작업을 잡은 워커가 죽으면 그 작업은 running으로 남는다(시나리오 S1에서 고친다).
+리스(시나리오 S1 v2): 작업을 잡을 때 lease_until = 지금 + LEASE_SECONDS로 두고, 처리하는 동안 따로 연결한 스레드가
+LEASE_SECONDS/3마다 연장한다. 워커나 노드가 죽어 연장이 멈추면 리스가 지나고, 다른 워커가 그 작업을 다시 잡는다.
+MAX_ATTEMPTS번 잡혔는데도 끝나지 않은 작업은 failed로 끝낸다(영상 하나가 워커를 계속 죽이는 경우).
+결과는 results/<작업 ID>/ 에 덮어쓰고, 마지막 기록은 지금 리스를 가진 워커만 한다(worker_id 조건).
+v1(리스 없음)에서는 작업을 잡은 워커가 죽으면 그 작업이 running으로 영영 남았다.
 """
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ import os
 import signal
 import socket
 import tempfile
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,6 +57,8 @@ PIPELINE_VERSION = os.environ.get('PIPELINE_VERSION', 'ski-ai-97d7bd7.infra1')
 WORKER_ID = os.environ.get('WORKER_ID') or socket.gethostname()
 POLL_SECONDS = float(os.environ.get('POLL_SECONDS', '2'))
 MAX_VIDEO_SECONDS = float(os.environ.get('MAX_VIDEO_SECONDS', '60'))
+LEASE_SECONDS = int(os.environ.get('LEASE_SECONDS', '120'))
+MAX_ATTEMPTS = int(os.environ.get('MAX_ATTEMPTS', '3'))
 FIGURES = ('inclination', 'form', 'tiles', 'roll', 'roll_check')
 
 # reason: ok, 사용자 영상 문제(too_long·unreadable·no_skier·no_turns), 그 밖의 오류(error)
@@ -108,18 +115,68 @@ def s3_client():
     )
 
 
+# 대기 작업과, 리스가 지난 처리 중 작업(잡은 워커가 죽었다)을 접수 순서로 가져간다
 CLAIM = """
-UPDATE jobs SET status = 'running', worker_id = %(w)s, started_at = now(), attempts = attempts + 1
- WHERE id = (SELECT id FROM jobs WHERE status = 'queued'
+UPDATE jobs SET status = 'running', worker_id = %(w)s, started_at = now(), attempts = attempts + 1,
+       lease_until = now() + make_interval(secs => %(lease)s)
+ WHERE id = (SELECT id FROM jobs
+              WHERE (status = 'queued' OR (status = 'running' AND lease_until < now()))
+                AND attempts < %(max)s
               ORDER BY submitted_at FOR UPDATE SKIP LOCKED LIMIT 1)
-RETURNING id, video_key
+RETURNING id, video_key, attempts
 """
+# MAX_ATTEMPTS번 잡혔는데 리스가 또 지난 작업은 끝낸다
+GIVE_UP = """
+UPDATE jobs SET status = 'failed', finished_at = now(), lease_until = NULL, error = %(msg)s
+ WHERE status = 'running' AND lease_until < now() AND attempts >= %(max)s
+RETURNING id
+"""
+RENEW = """
+UPDATE jobs SET lease_until = now() + make_interval(secs => %(lease)s)
+ WHERE id = %(id)s AND worker_id = %(w)s AND status = 'running'
+"""
+GIVE_UP_MSG = '분석이 여러 번 중간에 멈췄어요. 같은 영상을 다시 올리거나, 잠시 뒤에 다시 시도해 주세요.'
 
 
 def claim(db: psycopg.Connection):
     with db.cursor() as cur:
-        cur.execute(CLAIM, {'w': WORKER_ID})
+        cur.execute(GIVE_UP, {'msg': GIVE_UP_MSG, 'max': MAX_ATTEMPTS})
+        for (gid,) in cur.fetchall():
+            log.warning('작업 포기(%s번 시도에도 끝나지 않음) %s', MAX_ATTEMPTS, gid)
+            JOBS.labels('failed', 'gave_up').inc()
+        cur.execute(CLAIM, {'w': WORKER_ID, 'lease': LEASE_SECONDS, 'max': MAX_ATTEMPTS})
         return cur.fetchone()
+
+
+class Lease:
+    """처리하는 동안 리스를 연장한다. 분석이 CPU를 오래 쓰므로 따로 연결한 스레드에서 한다."""
+
+    def __init__(self, dsn: str, job_id):
+        self.dsn, self.job_id = dsn, job_id
+        self.lost = False
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name='lease', daemon=True)
+
+    def __enter__(self):
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self._thread.join(timeout=5)
+
+    def _run(self):
+        try:
+            with psycopg.connect(self.dsn, autocommit=True) as db:
+                while not self._stop.wait(LEASE_SECONDS / 3):
+                    with db.cursor() as cur:
+                        cur.execute(RENEW, {'lease': LEASE_SECONDS, 'id': self.job_id, 'w': WORKER_ID})
+                        if cur.rowcount == 0:  # 다른 워커가 가져갔다(이 워커가 오래 멈췄던 경우)
+                            self.lost = True
+                            log.warning('리스를 잃었다 %s', self.job_id)
+                            return
+        except Exception:  # 연장을 못 하면 리스가 지나 다른 워커가 이어받는다. 처리는 계속한다
+            log.exception('리스 연장 실패 %s', self.job_id)
 
 
 def sha256_of(path: Path) -> str:
@@ -280,15 +337,17 @@ def process(db: psycopg.Connection, s3, bucket: str, job_id, video_key: str) -> 
         _timings['upload'] = time.perf_counter() - t0
 
         with db.cursor() as cur:
-            cur.execute("UPDATE jobs SET status = 'done', finished_at = now(), video_sha256 = %s, result_prefix = %s, "
-                        'pipeline_version = %s, stage_seconds = %s WHERE id = %s',
-                        (sha, prefix, PIPELINE_VERSION, Jsonb(_rounded()), job_id))
+            cur.execute("UPDATE jobs SET status = 'done', finished_at = now(), lease_until = NULL, video_sha256 = %s, "
+                        'result_prefix = %s, pipeline_version = %s, stage_seconds = %s '
+                        "WHERE id = %s AND worker_id = %s AND status = 'running'",
+                        (sha, prefix, PIPELINE_VERSION, Jsonb(_rounded()), job_id, WORKER_ID))
 
 
 def fail(db: psycopg.Connection, job_id, message: str) -> None:
     with db.cursor() as cur:
-        cur.execute("UPDATE jobs SET status = 'failed', finished_at = now(), error = %s, stage_seconds = %s "
-                    'WHERE id = %s', (message[:500], Jsonb(_rounded()), job_id))
+        cur.execute("UPDATE jobs SET status = 'failed', finished_at = now(), lease_until = NULL, error = %s, "
+                    "stage_seconds = %s WHERE id = %s AND worker_id = %s AND status = 'running'",
+                    (message[:500], Jsonb(_rounded()), job_id, WORKER_ID))
 
 
 def _on_term(signum, frame):
@@ -304,20 +363,24 @@ def main() -> None:
     signal.signal(signal.SIGINT, _on_term)
     bucket = os.environ['S3_BUCKET']
     s3 = s3_client()
-    with psycopg.connect(os.environ['DATABASE_URL'], autocommit=True) as db:
-        log.info('시작 worker_id=%s pipeline=%s coach=%s', WORKER_ID, PIPELINE_VERSION,
-                 COACH[1] if COACH else '꺼짐(LLM_API_KEY 없음)')
+    dsn = os.environ['DATABASE_URL']
+    with psycopg.connect(dsn, autocommit=True) as db:
+        log.info('시작 worker_id=%s pipeline=%s coach=%s lease=%ss', WORKER_ID, PIPELINE_VERSION,
+                 COACH[1] if COACH else '꺼짐(LLM_API_KEY 없음)', LEASE_SECONDS)
         while not _stop:
             job = claim(db)
             if job is None:
                 time.sleep(POLL_SECONDS)
                 continue
-            job_id, video_key = job
+            job_id, video_key, attempts = job
+            if attempts > 1:
+                log.info('리스가 지난 작업을 이어받음(%s번째 시도) %s', attempts, job_id)
             _timings.clear()
             BUSY.set(1)
             t0 = time.perf_counter()
             try:
-                process(db, s3, bucket, job_id, video_key)
+                with Lease(dsn, job_id):
+                    process(db, s3, bucket, job_id, video_key)
                 result, reason = 'done', 'ok'
             except UserError as e:
                 log.info('작업 실패(영상 문제 %s) %s', e.reason, job_id)

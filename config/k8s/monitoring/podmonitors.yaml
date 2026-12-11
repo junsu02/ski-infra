@@ -1,0 +1,47 @@
+# Prometheus가 우리 앱 지표를 가져가는 규칙(kube-prometheus-stack의 Prometheus가 모든 네임스페이스에서 읽는다).
+# ski 네임스페이스는 기본 차단이라 NetworkPolicy allow-prometheus(config/k8s/base/networkpolicy.yaml)가 함께 필요하다.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ski-api
+  namespace: ski
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: ski-api }
+  podMetricsEndpoints:
+    - { port: http, path: /actuator/prometheus, interval: 15s }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ski-worker
+  namespace: ski
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: ski-worker }
+  podMetricsEndpoints:
+    - { port: metrics, path: /metrics, interval: 15s }
+---
+# CloudNativePG 인스턴스 지표(복제 지연 = RPO, 연결 수)
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: ski-db
+  namespace: ski
+spec:
+  selector:
+    matchLabels: { cnpg.io/cluster: ski-db }
+  podMetricsEndpoints:
+    - { port: metrics, interval: 30s }
+---
+# 입구(k3s 내장 Traefik): 서비스별 요청 수·응답 코드·지연 히스토그램. 사용자가 겪는 지연을 여기서 잰다
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: traefik }
+  podMetricsEndpoints:
+    - { port: metrics, path: /metrics, interval: 15s }
