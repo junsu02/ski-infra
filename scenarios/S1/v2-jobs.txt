@@ -1,0 +1,210 @@
+== 19:01:40 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 running 1 -
+j2 queued 0 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:02:10 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 running 1 -
+j2 queued 0 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:02:22 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 running 1 -
+j2 queued 0 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:02:33 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:02:44 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:02:54 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:03:05 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:03:16 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:03:27 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:03:38 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:03:49 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:04:00 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 1 -
+j2 running 1 -
+j3 queued 0 -
+j4 queued 0 -
+== 19:04:11 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:04:22 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:04:33 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:04:44 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:04:55 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:05:06 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:05:16 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:05:27 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:05:38 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 running 2 -
+j2 done 1 152
+j3 queued 0 -
+j4 queued 0 -
+== 19:05:48 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:05:59 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:06:10 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:06:20 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:06:31 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:06:42 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:06:53 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:07:03 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:07:14 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 running 1 -
+j4 queued 0 -
+== 19:07:25 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:07:37 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:07:49 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:07:59 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:08:10 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:08:21 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:08:32 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:08:42 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:08:53 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 running 1 -
+== 19:09:04 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 done 1 441
+== 19:09:14 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=NotReady 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 done 1 441
+== 19:09:31 노드: ski-32221124-worker-1=Ready ski-32221124-worker-2=Ready 
+j1 done 2 247
+j2 done 1 152
+j3 done 1 339
+j4 done 1 441

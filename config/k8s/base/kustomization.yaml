@@ -19,8 +19,8 @@ resources:
 # 새 버전을 배포할 때는 여기 newTag만 바꾼다
 images:
   - name: ghcr.io/junsu02/ski-infra-api
-    newTag: "0.1.0"
+    newTag: "0.2.0"
   - name: ghcr.io/junsu02/ski-infra-web
-    newTag: "0.1.0"
+    newTag: "0.2.0"
   - name: ghcr.io/junsu02/ski-infra-worker
-    newTag: "0.1.0"
+    newTag: "0.2.0"

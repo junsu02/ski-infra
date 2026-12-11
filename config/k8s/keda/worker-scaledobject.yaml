@@ -25,7 +25,7 @@ spec:
   scaleTargetRef:
     name: ski-worker
   minReplicaCount: 0 # 밤·비시즌에는 0대(SPEC 2순위 비용). 첫 작업은 워커가 뜨는 시간만큼 늦다
-  maxReplicaCount: 2
+  maxReplicaCount: 3 # 워커 노드 수(terraform worker_count)와 같게 둔다 = 비용 상한(S2 v2)
   pollingInterval: 15
   cooldownPeriod: 300 # 마지막 작업이 끝나고 5분 뒤 0대로
   advanced:

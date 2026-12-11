@@ -221,7 +221,7 @@ worker ×0~N ─ 대기 작업 가져가기 ─ 영상 받기 → pipeline → �
 
 - SeaweedFS(옛 열린 질문 5): 공식 Helm 차트 4.56.0(이미지는 compose와 같은 4.56). master 3개(raft), volume 3개를 앱 노드마다 하나씩 두고 복제 `001`(같은 랙 다른 서버에 2벌), filer 2개(S3 게이트웨이 포함). 볼륨은 앱 노드 루트 디스크(local-path, 노드마다 6GB). 버킷과 `videos/` 30일 보존은 Job(`config/k8s/jobs/storage-init.yaml`)이 건다(두 번 돌려도 같다).
 - 배포 방식: 우리 앱·DB·정책은 kustomize(`config/k8s/base`), 오퍼레이터와 SeaweedFS는 버전을 고정한 Helm 차트. 우리 이미지 태그는 git 태그를 따른다. 적용 전 `scripts/k8s-check.sh`(kubeconform·kube-linter·trivy·checkov·conftest)를 통과해야 한다.
-- 워커 확장(S2 v2): KEDA가 '대기 작업 + 30분 안에 시작한 처리 중 작업' 수로 0~2개. 처리 중 작업을 세지 않으면 마지막 작업을 처리하는 도중에 워커를 0개로 줄인다. v1(S2 전)은 `config/k8s/keda`를 적용하지 않고 2개 고정으로 잰다.
+- 워커 확장(S2 v2): KEDA가 '대기 작업 + 30분 안에 시작한 처리 중 작업' 수로 0~3개(워커 노드 3대, Terraform worker_count). 처리 중 작업을 세지 않으면 마지막 작업을 처리하는 도중에 워커를 0개로 줄인다. v1(S2 전)은 `config/k8s/keda`를 적용하지 않고 2개 고정으로 잰다.
 - 입구: k3s 내장 Traefik을 2개로 늘려 앱 노드에 나눠 둔다. 요청 수 제한은 API 전체 상한으로 건다(5.1).
 
 정한 것 (2026-12-11, 범위 줄이기)

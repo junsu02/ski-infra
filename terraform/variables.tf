@@ -112,7 +112,8 @@ variable "app_count" {
 variable "worker_count" {
   description = "워커 노드 수. 노드는 이 값으로(분 단위), 워커 파드는 KEDA로(초 단위) 늘린다"
   type        = number
-  default     = 2
+  # 시나리오 S2 v2(2026-12-11): 2 → 3. 피크 시간당 90건 × 1건 102초 ÷ 3600 ≈ 2.6대(tests/baseline)
+  default = 3
 
   validation {
     condition     = var.worker_count >= 0 && var.worker_count <= 7

@@ -33,7 +33,8 @@ node=$(k get pod "$w" -o jsonpath='{.spec.nodeName}')
 log "처리 중인 워커 $w ($node). 30초 뒤 이 노드를 멈춘다"
 snapshot; sleep 30; snapshot
 log "장애: $node의 k3s·파드를 끈다(k3s-killall.sh)"
-ssh_node "$node" 'sudo /usr/local/bin/k3s-killall.sh >/dev/null 2>&1' || true
+out=$(ssh_node "$node" 'sudo /usr/local/bin/k3s-killall.sh >/dev/null 2>&1; echo killed' 2>&1 || true)
+[[ $out == *killed* ]] || { log "노드에 들어가지 못해 장애를 넣지 못했다"; exit 1; }
 t0=$SECONDS
 nr_logged=0
 while ((SECONDS - t0 < OBSERVE_S)); do

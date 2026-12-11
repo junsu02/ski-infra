@@ -10,6 +10,11 @@ metadata:
 spec:
   replicas: 2
   revisionHistoryLimit: 5
+  # 노드마다 1개만 들어가서, 기본값(새 파드 먼저 띄우기, maxSurge 25%)이면 새 파드가 자리 없이 Pending으로 남고
+  # 배포가 멈춘다(2026-12-11 0.2.0 배포 때 겪음). 옛 파드 하나를 먼저 내리고 그 자리에 새 파드를 띄운다
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 0, maxUnavailable: 1 }
   selector:
     matchLabels:
       app.kubernetes.io/name: ski-worker

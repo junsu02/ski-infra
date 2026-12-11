@@ -33,7 +33,7 @@ sql() {
 ssh_node() {
   local c
   c=$(terraform -chdir=terraform output -json nodes | python3 -c "import json,sys;print(json.load(sys.stdin)[sys.argv[1]]['ssh'])" "$1")
-  eval "$c -i \"$SSH_KEY\" -o BatchMode=yes -o ConnectTimeout=10 \"\$2\""
+  eval "$c -i \"$SSH_KEY\" -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new \"\$2\""
 }
 
 # ID 파일(한 줄에 하나)의 작업을 j1, j2 … 순서 이름으로 보여 준다(작업 ID는 기록에 남기지 않는다)

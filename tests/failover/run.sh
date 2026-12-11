@@ -35,7 +35,7 @@ node_ready() { kubectl get node "$1" -o jsonpath='{.status.conditions[?(@.type==
 ssh_node() {
   local c
   c=$(terraform -chdir=terraform output -json nodes | python3 -c "import json,sys;print(json.load(sys.stdin)[sys.argv[1]]['ssh'])" "$1")
-  eval "$c -i \"$SSH_KEY\" -o BatchMode=yes -o ConnectTimeout=10 \"\$2\""
+  eval "$c -i \"$SSH_KEY\" -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new \"\$2\""
 }
 wait_until() { # 설명 제한초 조건함수
   local what=$1 limit=$2; shift 2
