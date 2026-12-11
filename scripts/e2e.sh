@@ -4,7 +4,7 @@
 #   RECORD=tests/baseline/<파일>.jsonl NOTE="측정 조건" scripts/e2e.sh <영상.mp4>   # 결과를 JSON 한 줄로 쌓는다
 #   INSECURE=1 scripts/e2e.sh <영상.mp4> https://<서비스 주소>   # 클러스터: Traefik 자체 서명 인증서라 검증을 끈다
 # 영상은 저장소 밖에 둔다(CLAUDE.md 규칙 4). 조회 토큰과 영상 파일 이름은 기록하지 않는다.
-# 결과 화면 링크에는 토큰이 들어 있어서 터미널에만 찍고 RECORD 파일에는 넣지 않는다.
+# 결과 화면 링크에는 토큰이 들어 있어서 터미널에만 찍고 RECORD 파일에는 넣지 않는다. 기록의 주소는 localhost가 아니면 가린다.
 set -eu
 video=$1
 api=${2:-http://localhost:8080}
@@ -48,7 +48,7 @@ esac
 dur=""
 command -v ffprobe > /dev/null && dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$video" || true)
 printf '%s' "$r" | UPLOAD_S=$((t1 - t0)) DONE_S=$((t2 - t1)) VIDEO_BYTES=$size VIDEO_S="$dur" OVERLAY_BYTES="$ov_bytes" API="$api" python3 -c '
-import datetime, json, os, sys
+import datetime, json, os, sys, re
 d = json.load(sys.stdin)
 print("단계별 시간(초):", d.get("stageSeconds"))
 if d.get("error"):
@@ -66,7 +66,7 @@ if os.environ.get("RECORD"):
     e = os.environ
     row = {
         "measured_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "note": e.get("NOTE", ""), "api": e["API"], "platform": e.get("PLATFORM", "linux/amd64"),
+        "note": e.get("NOTE", ""), "api": re.sub(r"//(?!localhost)[^/:]+", "//<서비스 주소>", e["API"]), "platform": e.get("PLATFORM", "linux/amd64"),
         "video_bytes": int(e["VIDEO_BYTES"]), "video_s": round(float(e["VIDEO_S"]), 2) if e.get("VIDEO_S") else None,
         "status": d["status"], "upload_s": int(e["UPLOAD_S"]), "submit_to_done_s": int(e["DONE_S"]),
         "stage_s": d.get("stageSeconds"), "error": d.get("error"),

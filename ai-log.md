@@ -35,6 +35,7 @@
 | 2026-12-11 | 쿠버네티스 배포 구성(CloudNativePG DB, SeaweedFS, api·web·worker, Traefik 입구, NetworkPolicy, PDB, HPA, KEDA)과 배포 전 검사 스크립트 | 고정한 차트를 `helm template`으로 렌더링해 값 이름을 대조, kubeconform(고정한 차트의 CRD로 스키마를 만들어 검사)·kube-linter·trivy·checkov·conftest(정책 단위 시험 15개), shellcheck | `config/k8s/`, `scripts/k8s-check.sh`. kube-linter·checkov 지적(anti-affinity·PDB·UID 10000 이상·CPU 상한)을 고침, 건너뛴 규칙 4개는 이유를 적음. 틀린 사례 22 |
 | 2026-12-11 | 이미지 빌드 워크플로(테스트 → amd64 빌드 → trivy → GHCR) | actionlint, 액션을 커밋 SHA로 고정, 로컬 이미지 3개를 같은 기준으로 trivy 미리 검사 | `.github/workflows/images.yml`. web의 nginx CRITICAL 5건은 쓰지 않는 기능이라 이유·만료일과 함께 예외(`.trivyignore.yaml`) |
 | 2026-12-11 | 실제 클러스터에 올리기 전에 버리는 k3s(Docker, 서버 1 + 워커 1)에서 끝까지 올려 보기 | Pod Security 통과, 시크릿 스크립트 두 번 실행, DB 역할·접속 권한 조회, filer의 DB 저장소, 버킷 Job 두 번 실행, 443으로 업로드·크기 위조 403, 합성 영상 작업 처리, NetworkPolicy 열림·막힘 7가지, KEDA 0 → 1개 | 동작(`config/k8s/README.md` 로컬 검증 기록). 틀린 사례 20·21. 실제 클러스터 적용은 사람이 한다 |
+| 2026-12-11 | 실제 클러스터 설치 안내(사람이 실행)와 첫 기준선 측정 | 단계마다 사람이 붙인 출력과 읽기 전용 조회(파드 배치, filer 로그, 시크릿·ConfigMap 이름), 기준선 클립을 같은 명령으로 다시 만들어 SHA-256 대조, 10초 클립 5번(메타데이터만 바꾼 사본으로 재사용을 피함) | 설치 완료, 중앙값 102초 → 피크 워커 노드 산정이 7대에서 3대로. 기록 파일에 서비스 IP가 들어가는 것을 발견해 `e2e.sh`가 localhost 밖 주소를 가리게 고침 |
 
 ## AI가 틀린 사례
 

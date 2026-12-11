@@ -147,6 +147,18 @@ KEDA 오퍼레이터는 시험 중 메모리 부족으로 노드가 버벅일 �
 
 확인하지 못한 것(실제 클러스터에서 볼 것): 노드 3대에 걸친 배치와 anti-affinity, 노드가 죽을 때 DB 전환·SeaweedFS 2벌 복제, amd64 이미지, 학교 LLM으로 나가는 길, MTU 1450 위의 노드 간 파드 통신.
 
+## 실제 클러스터 설치 기록 (2026-12-11)
+
+위 설치 순서 1~9단계를 사람이 실행했다(이미지 `0.1.0`, CI 첫 실행은 Maven Central 429로 test-api가 실패해 실패한 job만 다시 돌림).
+
+- 배치: DB 2개 app-3·app-1, SeaweedFS master·volume 각 3개가 앱 노드마다 하나, filer 2개 app-3·app-2, web 3개 앱 노드마다 하나, Traefik 2개 app-1·app-2, worker 2개 워커 노드
+- api·worker는 DB가 준비되기 전에 3번씩 재시작한 뒤 안정(예상한 동작)
+- filer는 DB 저장소(postgres2)를 씀, 버킷 Job 성공(`videos/` 30일)
+- `kubectl diff -k config/k8s/base`가 적용 뒤 빈 결과(매니페스트와 클러스터가 같음)
+- 끝까지: 합성 영상은 21초 만에 '스키어 없음' 안내, 10초 클립은 5번 모두 done(중앙값 102초, `tests/baseline/README.md`). 코치 한마디가 나와 워커 → 학교 LLM 길도 확인
+
+DB 적용 때 CloudNativePG가 '동기 복제가 없어 주 DB가 죽으면 복제 안 된 마지막 트랜잭션을 잃을 수 있다'고 경고한다. 동기 복제는 복제본이 멈추면 쓰기까지 멈추므로 비동기로 두고, 잃는 양은 페일오버·RPO 시험(리포트 5.2·5.4)에서 잰다.
+
 ## 알려진 한계
 
 - 데이터는 각 앱 노드의 루트 디스크(local-path)에 있다. 노드를 아예 잃으면 그 노드의 DB 인스턴스·SeaweedFS 볼륨은 다른 노드의 복제가 이어받지만, 같은 개수로 되돌리려면 죽은 노드의 PVC를 지워 다시 만들게 해야 한다. DB 백업(barman-cloud)과 복구 시험은 측정 단계에서 더한다.
