@@ -31,4 +31,21 @@
 ## 개선
 
 - 개선안: CoreDNS를 2개로 늘린다. k3s의 CoreDNS 매니페스트(`/var/lib/rancher/k3s/server/manifests/coredns.yaml`)에는 replicas가 없고 노드별로 흩어 두는 topologySpreadConstraints가 이미 있어서, `kubectl -n kube-system scale deploy coredns --replicas=2`로 다른 앱 노드에 하나 더 뜬다.
-- **제출 시점(2026-12-11)에는 적용·재측정하지 못했다.** 리포트 5.2·10장에 남은 일로 적었다.
+- 22:3x에 적용했다: `kubectl -n kube-system scale deploy coredns --replicas=2` → app-1·app-3에 하나씩.
+
+## 개선 뒤 재측정 (2026-12-11 22:36, `STEPS=c DATE=2026-12-11-c2 tests/failover/run.sh`)
+
+원시 결과: `2026-12-11-c2-events.txt`, `-c2-watch.txt`, `-c2-timeline.csv`. 이번에는 DB 주 서버(ski-db-1)와 CoreDNS 하나가 있던 app-3을 껐다(처음 c와 같은 조건: 주 서버가 있는 노드).
+
+| | 개선 전(18:16, app-1) | 개선 뒤(22:37, app-3) |
+|---|---|---|
+| CoreDNS | 1개(끈 노드에) | 2개(하나는 끈 노드에) |
+| NotReady까지 | 46초 | 68초 |
+| DB 새 주 서버까지(정지부터) | 67초 | 131초 |
+| 오류가 멈춘 때 | 노드를 되살린 뒤(정지 3분 37초 뒤) | **DB 전환 6초 뒤(정지 2분 18초 뒤), 노드는 아직 꺼진 채** |
+| 요청 / 실패(정지 ~ 되살린 뒤 1분) | 639 / 281 (44%) | 1,911 / 159 (8%) |
+
+- 같은 구간으로 비교하려고 '정지부터 되살린 뒤 1분까지'로 다시 셌다. 위 표 c의 68%는 정지부터 오류가 멈출 때까지라 구간이 다르다.
+- 남은 실패 159건은 DB 주 서버가 그 노드에 있어서 생긴 것이다(HTTP 500, 30초 연결 대기). CloudNativePG는 노드가 NotReady가 된 뒤에야 전환하므로, 정지부터 전환까지(131초)가 이 구성에서 쓰기·조회가 멈추는 시간이다.
+- api 로그에 `UnknownHostException`이 21건 남았다(전 238건). 꺼진 노드의 CoreDNS가 엔드포인트에서 빠지기 전 질의 일부가 그쪽으로 간 것이다.
+- 다음 개선: 노드 장애 탐지를 앞당긴다(k3s `node-monitor-grace-period`, 파드 `tolerationSeconds`). 지금 기본값으로는 1분 넘게 걸린다.

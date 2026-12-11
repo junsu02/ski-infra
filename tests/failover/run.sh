@@ -13,6 +13,7 @@
 #
 #   export KUBECONFIG=~/.kube/ski-infra.yaml
 #   tests/failover/run.sh
+#   STEPS=c DATE=2026-12-11-c2 tests/failover/run.sh   # 노드 장애만 다시(개선 뒤 재측정)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${KUBECONFIG:?KUBECONFIG를 지정한다}"
@@ -22,6 +23,7 @@ EV=$OUT/$D-events.txt W=$OUT/$D-watch.txt TL=$OUT/$D-timeline.csv
 TMP=$(mktemp -d)
 CSV=$TMP/k6.csv
 NODE_WAIT=${NODE_WAIT:-420}
+STEPS=${STEPS:-abc}
 SSH_KEY=${SSH_KEY:-$HOME/.ssh/ski-infra}
 : >"$EV"; : >"$W"
 
@@ -58,7 +60,9 @@ wait_until() { # 설명 제한초 조건함수
 WATCH=$!
 trap 'kill $WATCH 2>/dev/null; rm -rf "$TMP"' EXIT
 
-TOTAL=$((60 + 150 + 180 + NODE_WAIT + 300))
+TOTAL=$((60 + 300 + NODE_WAIT))
+[[ $STEPS == *a* ]] && TOTAL=$((TOTAL + 150))
+[[ $STEPS == *b* ]] && TOTAL=$((TOTAL + 180))
 log "시작: 초당 10건 조회 ${TOTAL}초, 노드 장애 유지 ${NODE_WAIT}초"
 k6 run -q -e BASE_URL="$(terraform -chdir=terraform output -raw service_url)" -e RATES=10 -e STAGE_S=$TOTAL \
   --out csv="$CSV" tests/load/api.js >"$TMP/k6.log" 2>&1 &
@@ -66,28 +70,33 @@ K6=$!
 sleep 60
 
 # a. api 파드
+if [[ $STEPS == *a* ]]; then
 pod=$(k get pods -l app.kubernetes.io/name=ski-api -o jsonpath='{.items[0].metadata.name}')
 log "a. api 파드 삭제: $pod ($(node_of "$pod"))"
 k delete pod "$pod" --wait=false >/dev/null
 api_back() { [[ $(ready_api) == 2 ]] && ! k get pod "$pod" >/dev/null 2>&1; }
 wait_until "a. api 2개 다시 준비" 180 api_back
 sleep 120
+fi
 
 # b. DB 주 서버
+db_back() { [[ $(ready_db) == 2 ]]; }
+if [[ $STEPS == *b* ]]; then
 old=$(primary)
 log "b. DB 주 서버 파드 삭제: $old ($(node_of "$old"))"
 k delete pod "$old" --wait=false >/dev/null
 switched() { local p; p=$(primary); [[ -n $p && $p != "$old" ]]; }
 wait_until "b. 새 주 서버 지정" 300 switched
 log "b. 새 주 서버: $(primary)"
-db_back() { [[ $(ready_db) == 2 ]]; }
 wait_until "b. DB 2개 다시 준비(옛 주 서버가 복제본으로 붙음)" 600 db_back
 sleep 120
+fi
 
 # c. 앱 노드
 p=$(primary); node=$(node_of "$p")
 log "c. 앱 노드 장애: $node (DB 주 서버 $p가 있는 노드)의 k3s·파드를 끈다"
-ssh_node "$node" 'sudo /usr/local/bin/k3s-killall.sh >/dev/null 2>&1' || true
+out=$(ssh_node "$node" 'sudo /usr/local/bin/k3s-killall.sh >/dev/null 2>&1; echo killed' 2>&1 || true)
+[[ $out == *killed* ]] || { log "c. 노드에 들어가지 못해 장애를 넣지 못했다"; exit 1; }
 log "c. k3s-killall 끝"
 notready() { [[ $(node_ready "$node") != True ]]; }
 wait_until "c. 노드 NotReady" 120 notready || true

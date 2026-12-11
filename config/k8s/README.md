@@ -65,11 +65,12 @@ export KUBECONFIG=~/.kube/ski-infra.yaml
    helm upgrade --install keda kedacore/keda --version 2.21.1 -n keda --create-namespace -f config/k8s/helm/keda-values.yaml --wait
    ```
 
-4. 입구 이중화와 네임스페이스. Traefik 설정은 k3s가 차트를 다시 배포해 적용한다(잠깐 다시 뜬다).
+4. 입구·DNS 이중화와 네임스페이스. Traefik 설정은 k3s가 차트를 다시 배포해 적용한다(잠깐 다시 뜬다). CoreDNS는 k3s 기본이 1개라 그 노드가 죽으면 클러스터 안 이름 풀이가 멈춘다(`tests/failover/README.md` c). k3s의 CoreDNS 매니페스트에는 replicas가 없고 노드 분산 규칙이 있어서, 개수만 늘리면 다른 노드에 뜬다.
 
    ```bash
    kubectl apply -f config/k8s/system/traefik-config.yaml
    kubectl -n kube-system rollout status deploy/traefik
+   kubectl -n kube-system scale deploy coredns --replicas=2
    kubectl apply -f config/k8s/base/namespace.yaml
    ```
 
