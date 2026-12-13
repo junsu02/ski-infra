@@ -2,7 +2,7 @@
 
 - 컴퓨터공학과 32221124 김준수
 - 과목: 인프라 설계 및 구축, 최종 과제 / 작성일: 2026-12-11
-- 저장소: GitHub 비공개 저장소(제출 zip에 같은 내용). 모든 수치의 원시 결과는 저장소의 `tests/`·`scenarios/`에 있다(부록 B).
+- 저장소: GitHub 공개 저장소 https://github.com/junsu02/ski-infra (제출 zip과 같은 내용). 모든 수치의 원시 결과는 저장소의 `tests/`·`scenarios/`에 있다(부록 B).
 
 > 각 절 제목 뒤 대괄호는 채점 항목 번호다(`docs/EVIDENCE.md`).
 

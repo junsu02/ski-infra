@@ -41,6 +41,6 @@
 - Solid Cloud는 Apache CloudStack(`https://dku.kloud.zone`)이다. Terraform provider는 W9 실습과 같은 `cloudstack/cloudstack ~> 0.5.0`을 쓴다. 배포와 접속은 OpenVPN에 연결한 상태에서만 된다.
 - 기존 네트워크(Shared Network 등)를 쓸 때는 이름으로 조회하는 data source가 없어서 ID를 변수로 받는다(W9).
 - 운영 서버에는 CoreML이 없으므로 파이프라인은 항상 CPU(FP32) 경로(`--cpu`)로 돌린다.
-- 저장소는 본인 GitHub의 비공개 저장소다. 공개로 바꿀지는 사람이 정한다(`docs/SPEC.md` 9장).
+- 저장소는 본인 GitHub의 공개 저장소다(https://github.com/junsu02/ski-infra, 사람이 공개로 정함, `docs/SPEC.md` 9장). 커밋 이력까지 누구나 보므로 시크릿·IP·서비스 주소는 더욱 넣지 않는다.
 - 도구 설치: tflint는 Homebrew 기본 저장소에 없어 공식 tap으로 설치한다(`brew install --cask terraform-linters/tap/tflint`). checkov는 Homebrew 설치가 gcc 의존성(Xcode Command Line Tools 필요)에서 실패해서 공식 Docker 이미지(`bridgecrew/checkov`)로 실행한다.
 - 제출 파일은 `학번_이름_최종과제.zip`이다. `.terraform/`, state, 실제 tfvars, `.env`, 키, 영상은 넣지 않는다.

@@ -4,6 +4,7 @@
 
 원본 프로젝트 ski-ai와 분리한 과제용 저장소다. 분석 파이프라인은 원본 커밋을 복사해 왔고 출처는 [`app/worker/pipeline/SOURCE.md`](app/worker/pipeline/SOURCE.md)에 있다.
 
+- GitHub 공개 저장소: https://github.com/junsu02/ski-infra (제출 zip과 같은 내용)
 - 우선순위: 1순위 성능·확장, 2순위 비용 효율
 - 스펙: [`docs/SPEC.md`](docs/SPEC.md)
 - 채점 근거 체크리스트: [`docs/EVIDENCE.md`](docs/EVIDENCE.md)
